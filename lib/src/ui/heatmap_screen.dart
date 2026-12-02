@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+
+import '../data/store.dart';
+import '../heatmap/logic.dart';
+import '../heatmap/painter.dart';
+import '../heatmap/palette.dart';
+
+class HeatmapScreen extends StatefulWidget {
+  const HeatmapScreen({super.key, required this.store, required this.today});
+
+  final AppStore store;
+  final DateTime today;
+
+  @override
+  State<HeatmapScreen> createState() => _HeatmapScreenState();
+}
+
+class _HeatmapScreenState extends State<HeatmapScreen> {
+  bool phone = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        final store = widget.store;
+        final s = store.settings;
+        final pal = paletteById(s.paletteId);
+        final stats = computeStats(s, widget.today, store.progressOf);
+        final painter = HeatmapPainter(
+          settings: s,
+          palette: pal,
+          today: widget.today,
+          progressOf: store.progressOf,
+          layout: s.layout,
+          revision: store.revision,
+        );
+
+        final preview = Column(children: [
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: true, icon: Icon(Icons.smartphone), label: Text('Phone')),
+              ButtonSegment(value: false, icon: Icon(Icons.laptop), label: Text('Laptop')),
+            ],
+            selected: {phone},
+            onSelectionChanged: (v) => setState(() => phone = v.first),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: phone ? 560 : 340, maxWidth: 640),
+              child: AspectRatio(
+                aspectRatio: phone ? 1080 / 2400 : 16 / 9,
+                child: Container(
+                  padding: EdgeInsets.all(phone ? 6 : 4),
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(phone ? 30 : 12),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(phone ? 24 : 8),
+                    child: CustomPaint(painter: painter, child: const SizedBox.expand()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _Legend(palette: pal),
+        ]);
+
+        final statCards = Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _Stat(icon: Icons.local_fire_department_rounded, label: 'Current streak', value: '${stats.currentStreak} days'),
+            _Stat(icon: Icons.emoji_events_outlined, label: 'Best streak', value: '${stats.bestStreak} days'),
+            _Stat(icon: Icons.check_circle_outline, label: 'Productive days', value: '${stats.productiveDays}'),
+            _Stat(icon: Icons.percent, label: 'Avg completion', value: '${(stats.averageCompletion * 100).round()}%'),
+            _Stat(icon: Icons.flag_outlined, label: 'Day', value: '${stats.dayNumber} of ${stats.totalDays}'),
+            _Stat(icon: Icons.hourglass_bottom, label: 'Days left', value: '${stats.daysLeft}'),
+          ],
+        );
+
+        return SafeArea(
+          child: LayoutBuilder(builder: (context, c) {
+            final wide = c.maxWidth >= 900;
+            final content = wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 3, child: preview),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 2, child: statCards),
+                  ])
+                : Column(children: [preview, const SizedBox(height: 24), statCards]);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Your heatmap', style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 4),
+                Text('This is exactly what your wallpaper shows.', style: TextStyle(color: scheme.onSurfaceVariant)),
+                const SizedBox(height: 20),
+                content,
+              ]),
+            );
+          }),
+        );
+      },
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.palette});
+
+  final Palette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    Widget sw(Color c) => Container(
+          width: 14,
+          height: 14,
+          margin: const EdgeInsets.only(right: 4),
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4), border: Border.all(color: Colors.black12)),
+        );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 16,
+      runSpacing: 6,
+      children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [sw(palette.future), Text('Ahead', style: style)]),
+        Row(mainAxisSize: MainAxisSize.min, children: [sw(palette.missed), Text('Missed', style: style)]),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('Less ', style: style),
+          for (final c in palette.shades) sw(c),
+          Text('More', style: style),
+        ]),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.icon, required this.label, required this.value});
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 168,
+      child: Card(
+        elevation: 0,
+        color: scheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 20, color: scheme.primary),
+            const SizedBox(height: 8),
+            Text(value, style: Theme.of(context).textTheme.titleLarge),
+            Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          ]),
+        ),
+      ),
+    );
+  }
+}

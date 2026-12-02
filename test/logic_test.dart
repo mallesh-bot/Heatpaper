@@ -1,0 +1,73 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:heatmap_app/src/data/store.dart';
+import 'package:heatmap_app/src/heatmap/logic.dart';
+import 'package:heatmap_app/src/heatmap/palette.dart';
+import 'package:heatmap_app/src/models.dart';
+
+void main() {
+  test('level thresholds', () {
+    expect(level((done: 0, total: 0)), 0);
+    expect(level((done: 0, total: 3)), 0);
+    expect(level((done: 1, total: 4)), 1); // 25%
+    expect(level((done: 1, total: 3)), 2); // 33%
+    expect(level((done: 2, total: 3)), 3); // 67%
+    expect(level((done: 4, total: 5)), 3); // 80%
+    expect(level((done: 5, total: 6)), 4); // 83%
+    expect(level((done: 3, total: 3)), 4);
+  });
+
+  test('day colours: future, missed, done, outside range', () {
+    final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 31));
+    final pal = paletteById('arctic');
+    final store = AppStore.memory(s);
+    store.addTask(DateTime(2026, 12, 2), 'a');
+    store.toggle(DateTime(2026, 12, 2), store.tasksFor(DateTime(2026, 12, 2)).first.id);
+    final today = DateTime(2026, 12, 5);
+    expect(dayColor(DateTime(2026, 11, 30), today, s, pal, store.progressOf), pal.filler);
+    expect(dayColor(DateTime(2026, 12, 1), today, s, pal, store.progressOf), pal.missed);
+    expect(dayColor(DateTime(2026, 12, 2), today, s, pal, store.progressOf), pal.shades[3]);
+    expect(dayColor(DateTime(2026, 12, 6), today, s, pal, store.progressOf), pal.future);
+  });
+
+  test('streaks ignore an unfinished today', () {
+    final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 31));
+    final store = AppStore.memory(s);
+    void doneOn(int day) {
+      final d = DateTime(2026, 12, day);
+      store.addTask(d, 'x');
+      store.toggle(d, store.tasksFor(d).first.id);
+    }
+
+    for (final d in [1, 2, 4, 5, 6]) {
+      doneOn(d);
+    }
+    store.addTask(DateTime(2026, 12, 7), 'not yet'); // today, unfinished
+    final st = computeStats(s, DateTime(2026, 12, 7), store.progressOf);
+    expect(st.currentStreak, 3);
+    expect(st.bestStreak, 3);
+    expect(st.productiveDays, 5);
+    expect(st.dayNumber, 7);
+    expect(st.daysLeft, 24);
+  });
+
+  test('task ids stay unique when added in a burst', () {
+    final store = AppStore.memory(Settings(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 31)));
+    final d = DateTime(2026, 12, 1);
+    for (var i = 0; i < 200; i++) {
+      store.addTask(d, 't$i');
+    }
+    expect(store.tasksFor(d).map((t) => t.id).toSet().length, 200);
+  });
+
+  test('carry over unfinished tasks', () {
+    final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 31));
+    final store = AppStore.memory(s);
+    final y = DateTime(2026, 12, 3), t = DateTime(2026, 12, 4);
+    store.addTask(y, 'done one');
+    store.addTask(y, 'left over');
+    store.toggle(y, store.tasksFor(y).first.id);
+    expect(store.carryOverUnfinished(t), 1);
+    expect(store.tasksFor(t).single.title, 'left over');
+    expect(store.tasksFor(t).single.done, false);
+  });
+}
