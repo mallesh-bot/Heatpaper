@@ -3,6 +3,7 @@ import 'package:heatmap_app/src/data/store.dart';
 import 'package:heatmap_app/src/heatmap/logic.dart';
 import 'package:heatmap_app/src/heatmap/palette.dart';
 import 'package:heatmap_app/src/models.dart';
+import 'package:heatmap_app/src/platform/wallpaper_bridge.dart';
 
 void main() {
   test('level thresholds', () {
@@ -57,6 +58,22 @@ void main() {
       store.addTask(d, 't$i');
     }
     expect(store.tasksFor(d).map((t) => t.id).toSet().length, 200);
+  });
+
+  test('wallpaper snapshot has range, colours and levels', () {
+    final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 31), layout: HeatmapLayout.grid);
+    final store = AppStore.memory(s);
+    final d = DateTime(2026, 12, 3);
+    store.addTask(d, 'a');
+    store.addTask(d, 'b');
+    store.toggle(d, store.tasksFor(d).first.id);
+    final j = WallpaperBridge.snapshot(store);
+    expect(j['start'], '2026-12-01');
+    expect(j['end'], '2026-12-31');
+    expect(j['layout'], 'grid');
+    expect(j['levels'], {'2026-12-03': 2});
+    expect((j['colors'] as Map)['bg'], 0xFF334155);
+    expect(((j['colors'] as Map)['shades'] as List).length, 4);
   });
 
   test('carry over unfinished tasks', () {

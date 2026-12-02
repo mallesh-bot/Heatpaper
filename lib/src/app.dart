@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'data/store.dart';
 import 'heatmap/palette.dart';
 import 'models.dart';
+import 'platform/wallpaper_bridge.dart';
 import 'ui/heatmap_screen.dart';
 import 'ui/settings_screen.dart';
 import 'ui/today_screen.dart';
@@ -12,9 +13,10 @@ import 'ui/today_screen.dart';
 const appName = 'Heatmap';
 
 class HeatmapApp extends StatelessWidget {
-  const HeatmapApp({super.key, required this.store});
+  const HeatmapApp({super.key, required this.store, this.wallpaper});
 
   final AppStore store;
+  final WallpaperBridge? wallpaper;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +34,7 @@ class HeatmapApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: theme(Brightness.light),
           darkTheme: theme(Brightness.dark),
-          home: HomeShell(store: store),
+          home: HomeShell(store: store, wallpaper: wallpaper),
         );
       },
     );
@@ -66,9 +68,10 @@ class Clock extends ChangeNotifier {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.store});
+  const HomeShell({super.key, required this.store, this.wallpaper});
 
   final AppStore store;
+  final WallpaperBridge? wallpaper;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -97,7 +100,7 @@ class _HomeShellState extends State<HomeShell> {
       builder: (context, _) {
         final pages = [
           TodayScreen(store: widget.store, today: clock.today),
-          HeatmapScreen(store: widget.store, today: clock.today),
+          HeatmapScreen(store: widget.store, today: clock.today, wallpaper: widget.wallpaper),
           SettingsScreen(store: widget.store, today: clock.today),
         ];
         final wide = MediaQuery.sizeOf(context).width >= 720;

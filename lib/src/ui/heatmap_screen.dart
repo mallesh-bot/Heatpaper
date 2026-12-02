@@ -4,19 +4,74 @@ import '../data/store.dart';
 import '../heatmap/logic.dart';
 import '../heatmap/painter.dart';
 import '../heatmap/palette.dart';
+import '../platform/wallpaper_bridge.dart';
 
 class HeatmapScreen extends StatefulWidget {
-  const HeatmapScreen({super.key, required this.store, required this.today});
+  const HeatmapScreen({super.key, required this.store, required this.today, this.wallpaper});
 
   final AppStore store;
   final DateTime today;
+  final WallpaperBridge? wallpaper;
 
   @override
   State<HeatmapScreen> createState() => _HeatmapScreenState();
 }
 
-class _HeatmapScreenState extends State<HeatmapScreen> {
+class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserver {
   bool phone = true;
+  bool? wallpaperOn; // null = unknown / not supported
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkWallpaper();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkWallpaper(); // back from the system wallpaper screen
+  }
+
+  Future<void> _checkWallpaper() async {
+    final w = widget.wallpaper;
+    if (w == null || !WallpaperBridge.isSupported) return;
+    final on = await w.isActive();
+    if (mounted) setState(() => wallpaperOn = on);
+  }
+
+  Widget _wallpaperCard(ColorScheme scheme) {
+    final on = wallpaperOn == true;
+    return Card(
+      elevation: 0,
+      color: on ? scheme.secondaryContainer : scheme.primaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Icon(on ? Icons.check_circle : Icons.wallpaper, color: on ? scheme.onSecondaryContainer : scheme.onPrimaryContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              on ? 'Your wallpaper is live. It updates as you tick tasks.' : 'Make this your wallpaper. It updates by itself.',
+              style: TextStyle(color: on ? scheme.onSecondaryContainer : scheme.onPrimaryContainer),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (on)
+            TextButton(onPressed: () => widget.wallpaper!.open(), child: const Text('Change'))
+          else
+            FilledButton(onPressed: () => widget.wallpaper!.open(), child: const Text('Set as wallpaper')),
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +155,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                 const SizedBox(height: 4),
                 Text('This is exactly what your wallpaper shows.', style: TextStyle(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 20),
+                if (wallpaperOn != null) ...[_wallpaperCard(scheme), const SizedBox(height: 20)],
                 content,
               ]),
             );

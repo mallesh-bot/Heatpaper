@@ -5,7 +5,7 @@ Add the few tasks that matter each day, tick them off, and the day's square fill
 
 ## Status
 - [x] Step 1 - shared app: Today / Heatmap / Settings, stats, palettes, layouts (stored on device)
-- [ ] Step 2 - Android live wallpaper + APK
+- [x] Step 2 - Android live wallpaper + APK (needs on-device test)
 - [ ] Step 3 - Windows tray app that sets the wallpaper
 - [ ] Step 4 - macOS + iPhone widget (built on GitHub's macOS runners)
 - [ ] Google sign-in sync (Firebase)

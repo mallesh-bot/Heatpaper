@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Heatmap</string>
+    <string name="wallpaper_name">Heatmap</string>
+    <string name="wallpaper_description">Your daily tasks as a heatmap. Updates as you tick tasks off.</string>
+</resources>
