@@ -41,6 +41,13 @@ def main():
     big.save(ROOT / "assets/tray_icon.ico", sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48)])
     draw(512).save(ROOT / "assets/icon_512.png")
     draw(1024, full_bleed=True).save(ROOT / "assets/icon_1024_square.png")  # macOS/iOS, OS adds the mask
+    # macOS: the icon art sits inside a ~10% margin, like other Mac app icons.
+    mac = ROOT / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
+    for px in [16, 32, 64, 128, 256, 512, 1024]:
+        canvas = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+        inner = round(px * 0.8)
+        canvas.alpha_composite(draw(inner), ((px - inner) // 2, (px - inner) // 2))
+        canvas.save(mac / f"app_icon_{px}.png")
     print("icons written")
 
 

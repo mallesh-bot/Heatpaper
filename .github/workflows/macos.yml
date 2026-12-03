@@ -1,0 +1,59 @@
+name: macOS build
+
+# Builds Heatpaper for Mac on GitHub's macOS machines.
+# On a published release it uploads Heatpaper-macOS.zip and adds it to latest.json,
+# so installed Mac apps update themselves. Run it by hand to just check the build.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the Mac app to (leave empty to only build)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG || github.ref }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter test test/logic_test.dart test/updater_test.dart
+      - run: flutter build macos --release
+
+      - name: Zip the app
+        run: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --keepParent Heatpaper.app "$GITHUB_WORKSPACE/Heatpaper-macOS.zip"
+          ls -la "$GITHUB_WORKSPACE/Heatpaper-macOS.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Heatpaper-macOS
+          path: Heatpaper-macOS.zip
+
+      - name: Attach to the release and update latest.json
+        if: env.TAG != ''
+        run: |
+          gh release download "$TAG" -p latest.json --clobber
+          SHA=$(shasum -a 256 Heatpaper-macOS.zip | cut -d' ' -f1)
+          SIZE=$(stat -f%z Heatpaper-macOS.zip)
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Heatpaper-macOS.zip"
+          jq --arg url "$URL" --arg sha "$SHA" --argjson size "$SIZE" \
+            '.macos = {url: $url, sha256: $sha, size: $size}' latest.json > latest.new && mv latest.new latest.json
+          gh release upload "$TAG" Heatpaper-macOS.zip latest.json --clobber

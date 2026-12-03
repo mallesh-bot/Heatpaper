@@ -30,6 +30,7 @@ class DesktopIntegration {
   bool quitting_ = false;
   bool told_about_tray_ = false;
   UINT taskbar_created_msg_;
+  UINT show_window_msg_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 };
 

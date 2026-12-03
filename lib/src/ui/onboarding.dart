@@ -84,7 +84,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
       s.end = end.isBefore(start) ? start : end;
       s.devices = devices;
     });
-    if (Desktop.isWindows) {
+    if (Desktop.isDesktop) {
       if (desktopWallpaper) await widget.wallpaper?.open();
       await Desktop.setStartAtLogin(startWithWindows);
     }
@@ -189,14 +189,14 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
 
   Widget _devicesPage() {
     final other = _onPhone ? 'laptop' : 'phone';
-    final otherLink = _onPhone ? windowsDownload : androidDownload;
+    final otherLink = _onPhone ? releasesPage : androidDownload;
     final needsOther = devices == DeviceUse.both || (_onPhone ? devices == DeviceUse.laptop : devices == DeviceUse.phone);
     return _pageBody(
       title: 'Where do you want your heatmap?',
       subtitle: 'Use it on one device or both. You can change this any time.',
       children: [
         _choice(DeviceUse.phone, Icons.smartphone, 'Phone', 'Live wallpaper on your home and lock screen'),
-        _choice(DeviceUse.laptop, Icons.laptop, 'Laptop', 'Desktop wallpaper on Windows'),
+        _choice(DeviceUse.laptop, Icons.laptop, 'Laptop', 'Desktop wallpaper on Windows or Mac'),
         _choice(DeviceUse.both, Icons.devices, 'Phone and laptop', 'Install Heatpaper on both'),
         if (needsOther) ...[
           const SizedBox(height: 12),
@@ -376,7 +376,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
 
   Widget _wallpaperPage() {
     final scheme = Theme.of(context).colorScheme;
-    if (Desktop.isWindows) {
+    if (Desktop.isDesktop) {
       return _pageBody(
         title: 'Your desktop wallpaper',
         subtitle: 'Heatpaper redraws it when you tick a task and at midnight.',
@@ -392,12 +392,14 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
             value: startWithWindows,
             onChanged: (v) => setState(() => startWithWindows = v),
             secondary: const Icon(Icons.power_settings_new),
-            title: const Text('Start with Windows'),
-            subtitle: const Text('Runs quietly in the tray so the wallpaper stays current.'),
+            title: Text(Desktop.isMac ? 'Open at login' : 'Start with Windows'),
+            subtitle: Text(Desktop.isMac ? 'Runs quietly in the menu bar so the wallpaper stays current.' : 'Runs quietly in the tray so the wallpaper stays current.'),
           ),
           const SizedBox(height: 12),
           Text(
-            'Closing the window keeps Heatpaper in the tray (near the clock). Right-click its icon to quit.',
+            Desktop.isMac
+                ? 'Closing the window keeps Heatpaper in the menu bar. Click its icon there to quit.'
+                : 'Closing the window keeps Heatpaper in the tray (near the clock). Right-click its icon to quit.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],

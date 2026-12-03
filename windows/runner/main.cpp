@@ -12,9 +12,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Heatpaper");
     if (existing) {
-      ::ShowWindow(existing, SW_SHOW);
-      ::ShowWindow(existing, SW_RESTORE);
-      ::SetForegroundWindow(existing);
+      // Let the running copy restore itself (works from the tray and when minimized).
+      DWORD pid = 0;
+      ::GetWindowThreadProcessId(existing, &pid);
+      ::AllowSetForegroundWindow(pid);
+      ::PostMessageW(existing, ::RegisterWindowMessageW(L"HeatpaperShowWindow"), 0, 0);
     }
     return EXIT_SUCCESS;
   }

@@ -53,4 +53,12 @@ void main() {
     expect(pickUpdate(m, currentBuild: 2, abis: [], platform: 'windows')!.url, 'https://x/Heatpaper-Setup.exe');
     expect(pickUpdate(manifest, currentBuild: 2, abis: [], platform: 'windows'), isNull);
   });
+
+  test('mac picks the zip', () {
+    final m = {
+      ...manifest,
+      'macos': {'url': 'https://x/Heatpaper-macOS.zip', 'sha256': 'BB', 'size': 9},
+    };
+    expect(pickUpdate(m, currentBuild: 2, abis: [], platform: 'macos')!.url, 'https://x/Heatpaper-macOS.zip');
+  });
 }

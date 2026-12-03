@@ -126,7 +126,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ]),
 
-                  if (Desktop.isWindows) _WindowsSection(wallpaper: wallpaper),
+                  if (Desktop.isDesktop) _WindowsSection(wallpaper: wallpaper),
 
                   _DevicesSection(store: store),
 
@@ -192,7 +192,7 @@ class _WindowsSectionState extends State<_WindowsSection> {
 
   @override
   Widget build(BuildContext context) {
-    return _Section(title: 'This PC', children: [
+    return _Section(title: Desktop.isMac ? 'This Mac' : 'This PC', children: [
       SwitchListTile(
         secondary: const Icon(Icons.wallpaper_outlined),
         title: const Text('Heatmap as desktop wallpaper'),
@@ -207,8 +207,8 @@ class _WindowsSectionState extends State<_WindowsSection> {
       ),
       SwitchListTile(
         secondary: const Icon(Icons.power_settings_new),
-        title: const Text('Start with Windows'),
-        subtitle: const Text('Runs in the tray so the wallpaper stays current.'),
+        title: Text(Desktop.isMac ? 'Open at login' : 'Start with Windows'),
+        subtitle: Text(Desktop.isMac ? 'Runs in the menu bar so the wallpaper stays current.' : 'Runs in the tray so the wallpaper stays current.'),
         value: startAtLogin ?? false,
         onChanged: startAtLogin == null
             ? null
@@ -220,7 +220,7 @@ class _WindowsSectionState extends State<_WindowsSection> {
       ListTile(
         leading: const Icon(Icons.logout),
         title: const Text('Quit Heatpaper'),
-        subtitle: const Text('Closing the window only hides it to the tray.'),
+        subtitle: Text(Desktop.isMac ? 'Closing the window keeps it in the menu bar.' : 'Closing the window only hides it to the tray.'),
         onTap: Desktop.quit,
       ),
     ]);
@@ -235,9 +235,9 @@ class _DevicesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = store.settings.devices;
-    final onPhone = !Desktop.isWindows;
-    final other = onPhone ? 'laptop (Windows)' : 'phone (Android)';
-    final link = onPhone ? windowsDownload : androidDownload;
+    final onPhone = !Desktop.isDesktop;
+    final other = onPhone ? 'laptop' : 'phone (Android)';
+    final link = onPhone ? releasesPage : androidDownload;
     return _Section(title: 'Your devices', children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

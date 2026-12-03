@@ -46,8 +46,8 @@ UpdateInfo? pickUpdate(
   final build = (manifest['build'] as num?)?.toInt() ?? 0;
   if (build <= currentBuild) return null;
   Map<String, dynamic>? asset;
-  if (platform == 'windows') {
-    asset = manifest['windows'] is Map<String, dynamic> ? manifest['windows'] as Map<String, dynamic> : null;
+  if (platform == 'windows' || platform == 'macos') {
+    asset = manifest[platform] is Map<String, dynamic> ? manifest[platform] as Map<String, dynamic> : null;
   } else {
     final android = manifest['android'] as Map<String, dynamic>?;
     if (android == null) return null;
@@ -88,8 +88,9 @@ class Updater extends ChangeNotifier {
   static const _checkEvery = Duration(hours: 6);
   static const _channel = MethodChannel('heatpaper/update');
 
-  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows);
+  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows || Platform.isMacOS);
   static bool get _isWindows => !kIsWeb && Platform.isWindows;
+  static bool get _isMac => !kIsWeb && Platform.isMacOS;
 
   UpdatePhase phase = UpdatePhase.idle;
   UpdateInfo? available;
@@ -109,7 +110,7 @@ class Updater extends ChangeNotifier {
 
   Future<void> _loadInfo() async {
     if (_infoLoaded) return;
-    if (_isWindows) {
+    if (_isWindows || _isMac) {
       final p = await PackageInfo.fromPlatform();
       currentVersion = p.version;
       currentBuild = int.tryParse(p.buildNumber) ?? 0;
@@ -160,7 +161,7 @@ class Updater extends ChangeNotifier {
         if (res.statusCode != 200) throw HttpException('Update server said ${res.statusCode}');
         final body = await res.transform(utf8.decoder).join();
         final manifest = jsonDecode(body) as Map<String, dynamic>;
-        available = pickUpdate(manifest, currentBuild: currentBuild, abis: _abis, platform: _isWindows ? 'windows' : 'android');
+        available = pickUpdate(manifest, currentBuild: currentBuild, abis: _abis, platform: _isWindows ? 'windows' : _isMac ? 'macos' : 'android');
       } finally {
         client.close();
       }
@@ -182,7 +183,7 @@ class Updater extends ChangeNotifier {
     try {
       if (dir.existsSync()) dir.deleteSync(recursive: true); // drop older downloads
       dir.createSync(recursive: true);
-      final file = File('${dir.path}/${_isWindows ? 'Heatpaper-Setup-${u.version}.exe' : 'heatpaper-${u.version}.apk'}');
+      final file = File('${dir.path}/${_isWindows ? 'Heatpaper-Setup-${u.version}.exe' : _isMac ? 'Heatpaper-macOS-${u.version}.zip' : 'heatpaper-${u.version}.apk'}');
       // Mobile connections drop; retry a couple of times before giving up.
       for (var attempt = 1;; attempt++) {
         try {
@@ -195,6 +196,11 @@ class Updater extends ChangeNotifier {
       }
 
       _set(UpdatePhase.installing);
+      if (_isMac) {
+        // Native side waits for us to quit, swaps the .app and reopens it.
+        await const MethodChannel('heatpaper/desktop').invokeMethod('installMacUpdate', {'zip': file.path});
+        return true;
+      }
       if (_isWindows) {
         // The installer closes this app, replaces it, and starts it again.
         await Process.start(file.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], mode: ProcessStartMode.detached);

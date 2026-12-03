@@ -40,8 +40,8 @@ class WallpaperBridge {
   bool _winOn = false;
   int _flip = 0;
 
-  static bool get _isWindows => !kIsWeb && Platform.isWindows;
-  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows);
+  static bool get _isWindows => !kIsWeb && (Platform.isWindows || Platform.isMacOS); // laptop wallpaper
+  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows || Platform.isMacOS);
 
   /// Windows can switch the heatmap off again (restores the previous wallpaper).
   static bool get canTurnOff => _isWindows;
@@ -114,14 +114,16 @@ class WallpaperBridge {
         revision: store.revision,
       );
       final png = await renderWallpaperPng(painter, Size(w.toDouble(), h.toDouble()));
-      final dir = Directory('${Platform.environment['LOCALAPPDATA']}\\Heatpaper');
+      final dir = Directory(Platform.isMacOS
+          ? '${Platform.environment['HOME']}/Library/Application Support/Heatpaper'
+          : '${Platform.environment['LOCALAPPDATA']}\\Heatpaper');
       dir.createSync(recursive: true);
       // Alternate file names: Windows sometimes keeps showing a cached image for the same path.
       _flip ^= 1;
-      final file = File('${dir.path}\\wallpaper_${_flip == 0 ? 'a' : 'b'}.png');
+      final file = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'a' : 'b'}.png');
       await file.writeAsBytes(png, flush: true);
       await _desktop.invokeMethod('setWallpaper', {'path': file.path});
-      final other = File('${dir.path}\\wallpaper_${_flip == 0 ? 'b' : 'a'}.png');
+      final other = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'b' : 'a'}.png');
       if (other.existsSync()) other.deleteSync();
     } catch (e) {
       debugPrint('wallpaper update failed: $e');
@@ -133,7 +135,7 @@ class WallpaperBridge {
     if (on && !_winOn) {
       // Remember what was there so "Turn off" can put it back.
       final prev = await _desktop.invokeMethod<String>('getWallpaper') ?? '';
-      if (!prev.contains('\\Heatpaper\\')) await prefs.setString(_winPrevKey, prev);
+      if (!prev.contains('Heatpaper') || !prev.contains('wallpaper_')) await prefs.setString(_winPrevKey, prev);
     }
     _winOn = on;
     await prefs.setBool(_winOnKey, on);

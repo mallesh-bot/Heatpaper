@@ -101,7 +101,9 @@ std::wstring GetWallpaper() {
 }  // namespace
 
 DesktopIntegration::DesktopIntegration(HWND window, flutter::BinaryMessenger* messenger)
-    : window_(window), taskbar_created_msg_(::RegisterWindowMessageW(L"TaskbarCreated")) {
+    : window_(window),
+      taskbar_created_msg_(::RegisterWindowMessageW(L"TaskbarCreated")),
+      show_window_msg_(::RegisterWindowMessageW(L"HeatpaperShowWindow")) {
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       messenger, "heatpaper/desktop", &flutter::StandardMethodCodec::GetInstance());
   channel_->SetMethodCallHandler([this](const auto& call, auto result) {
@@ -166,8 +168,11 @@ void DesktopIntegration::RemoveTrayIcon() {
 }
 
 void DesktopIntegration::ShowWindowFront() {
-  ::ShowWindow(window_, SW_SHOW);
-  if (::IsIconic(window_)) ::ShowWindow(window_, SW_RESTORE);
+  if (::IsIconic(window_)) {
+    ::ShowWindow(window_, SW_RESTORE);
+  } else {
+    ::ShowWindow(window_, SW_SHOW);
+  }
   ::SetForegroundWindow(window_);
 }
 
@@ -193,6 +198,10 @@ void DesktopIntegration::ShowTrayMenu() {
 }
 
 std::optional<LRESULT> DesktopIntegration::HandleMessage(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == show_window_msg_) {  // a second launch asked us to come forward
+    ShowWindowFront();
+    return 0;
+  }
   if (message == taskbar_created_msg_) {  // Explorer restarted: put the icon back
     AddTrayIcon();
     return 0;
