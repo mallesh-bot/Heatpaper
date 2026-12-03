@@ -12,6 +12,10 @@ class AppStore extends ChangeNotifier {
 
   static const _key = 'heatmap_data_v1';
 
+  /// Bump when the saved JSON changes shape, and migrate older data in [load].
+  /// App updates keep this data, so every version must be able to read older ones.
+  static const schema = 1;
+
   final SharedPreferences? _prefs;
   Settings settings;
   final Map<String, List<Task>> _days;
@@ -148,6 +152,7 @@ class AppStore extends ChangeNotifier {
     await prefs.setString(
       _key,
       jsonEncode({
+        'schema': schema,
         'settings': settings.toJson(),
         'days': {for (final e in _days.entries) e.key: e.value.map((t) => t.toJson()).toList()},
       }),

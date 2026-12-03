@@ -5,18 +5,21 @@ import 'package:flutter/material.dart';
 import 'data/store.dart';
 import 'heatmap/palette.dart';
 import 'models.dart';
+import 'platform/updater.dart';
 import 'platform/wallpaper_bridge.dart';
 import 'ui/heatmap_screen.dart';
 import 'ui/settings_screen.dart';
 import 'ui/today_screen.dart';
+import 'ui/update_dialog.dart';
 
-const appName = 'Heatmap';
+const appName = 'Heatpaper';
 
 class HeatmapApp extends StatelessWidget {
-  const HeatmapApp({super.key, required this.store, this.wallpaper});
+  const HeatmapApp({super.key, required this.store, this.wallpaper, this.updater});
 
   final AppStore store;
   final WallpaperBridge? wallpaper;
+  final Updater? updater;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +37,7 @@ class HeatmapApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: theme(Brightness.light),
           darkTheme: theme(Brightness.dark),
-          home: HomeShell(store: store, wallpaper: wallpaper),
+          home: HomeShell(store: store, wallpaper: wallpaper, updater: updater),
         );
       },
     );
@@ -68,18 +71,42 @@ class Clock extends ChangeNotifier {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.store, this.wallpaper});
+  const HomeShell({super.key, required this.store, this.wallpaper, this.updater});
 
   final AppStore store;
   final WallpaperBridge? wallpaper;
+  final Updater? updater;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final clock = Clock();
   int index = 0;
+  bool _updatePrompted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkForUpdate();
+  }
+
+  /// Quietly checks (at most every 6 h) and offers the update once per app run.
+  Future<void> _checkForUpdate() async {
+    final u = widget.updater;
+    if (u == null || _updatePrompted) return;
+    final found = await u.check();
+    if (found == null || !mounted || _updatePrompted) return;
+    _updatePrompted = true;
+    await showUpdateDialog(context, u);
+  }
 
   static const _destinations = [
     (icon: Icons.check_circle_outline, selected: Icons.check_circle, label: 'Today'),
@@ -89,6 +116,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     clock.dispose();
     super.dispose();
   }
@@ -101,7 +129,7 @@ class _HomeShellState extends State<HomeShell> {
         final pages = [
           TodayScreen(store: widget.store, today: clock.today),
           HeatmapScreen(store: widget.store, today: clock.today, wallpaper: widget.wallpaper),
-          SettingsScreen(store: widget.store, today: clock.today),
+          SettingsScreen(store: widget.store, today: clock.today, updater: widget.updater),
         ];
         final wide = MediaQuery.sizeOf(context).width >= 720;
         if (wide) {

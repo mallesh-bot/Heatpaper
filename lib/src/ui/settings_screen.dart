@@ -3,13 +3,29 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../heatmap/palette.dart';
 import '../models.dart';
+import '../platform/updater.dart';
 import 'format.dart';
+import 'update_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.store, required this.today});
+  const SettingsScreen({super.key, required this.store, required this.today, this.updater});
 
   final AppStore store;
   final DateTime today;
+  final Updater? updater;
+
+  Future<void> _checkNow(BuildContext context) async {
+    final u = updater!;
+    final found = await u.check(force: true);
+    if (!context.mounted) return;
+    if (found != null) {
+      await showUpdateDialog(context, u);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(u.phase == UpdatePhase.failed ? (u.error ?? "Couldn't check for updates.") : 'You have the latest version.'),
+      ));
+    }
+  }
 
   Future<void> _pickDate(BuildContext context, {required bool start}) async {
     final s = store.settings;
@@ -116,6 +132,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ]),
 
+                  if (updater != null && Updater.isSupported) _AboutSection(updater: updater!, onCheck: () => _checkNow(context)),
+
                   _Section(title: 'Data', children: [
                     ListTile(
                       leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
@@ -128,6 +146,51 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         );
+      },
+    );
+  }
+}
+
+class _AboutSection extends StatefulWidget {
+  const _AboutSection({required this.updater, required this.onCheck});
+
+  final Updater updater;
+  final VoidCallback onCheck;
+
+  @override
+  State<_AboutSection> createState() => _AboutSectionState();
+}
+
+class _AboutSectionState extends State<_AboutSection> {
+  @override
+  void initState() {
+    super.initState();
+    widget.updater.loadVersion();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.updater,
+      builder: (context, _) {
+        final u = widget.updater;
+        final checking = u.phase == UpdatePhase.checking;
+        return _Section(title: 'About', children: [
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Heatpaper'),
+            subtitle: Text(u.currentVersion.isEmpty ? ' ' : 'Version ${u.currentVersion}'),
+          ),
+          ListTile(
+            leading: checking
+                ? const SizedBox(width: 24, height: 24, child: Padding(padding: EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2.5)))
+                : const Icon(Icons.system_update_outlined),
+            title: const Text('Check for updates'),
+            subtitle: const Text('Updates download from GitHub and install in one tap.'),
+            enabled: !checking,
+            onTap: widget.onCheck,
+          ),
+        ]);
       },
     );
   }

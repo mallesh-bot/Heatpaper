@@ -1,4 +1,4 @@
-package app.heatmap.heatmap_app
+package com.heatpaper.app
 
 import android.content.Context
 import android.content.SharedPreferences
