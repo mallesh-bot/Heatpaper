@@ -17,7 +17,7 @@ Future<void> _loadFont(String family, String path) async {
 }
 
 AppStore _sample(DateTime today) {
-  final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2027, 6, 30));
+  final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2027, 6, 30), onboarded: true);
   final store = AppStore.memory(s);
   final pattern = [3, 2, 3, 0, 1, 3, 3, 2, 1, 3, 3, 0, 2, 3, 3, 1, 2, 3, 3, 3];
   var i = 0;

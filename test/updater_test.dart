@@ -44,4 +44,13 @@ void main() {
     };
     expect(pickUpdate(noSum, currentBuild: 1, abis: []), isNull);
   });
+
+  test('windows picks the installer', () {
+    final m = {
+      ...manifest,
+      'windows': {'url': 'https://x/Heatpaper-Setup.exe', 'sha256': 'AA', 'size': 9},
+    };
+    expect(pickUpdate(m, currentBuild: 2, abis: [], platform: 'windows')!.url, 'https://x/Heatpaper-Setup.exe');
+    expect(pickUpdate(manifest, currentBuild: 2, abis: [], platform: 'windows'), isNull);
+  });
 }

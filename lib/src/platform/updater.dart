@@ -6,7 +6,10 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'desktop.dart';
 
 /// One downloadable update, picked for this device from latest.json.
 class UpdateInfo {
@@ -27,22 +30,32 @@ class UpdateInfo {
   final int size;
 }
 
-/// Reads a latest.json manifest and returns the APK for this device if it is newer.
+/// Reads a latest.json manifest and returns the download for this device if it is newer.
 ///
 /// Manifest shape (written by tools/release.py):
 /// {"version":"1.0.1","build":2,"notes":"...",
-///  "android":{"arm64-v8a":{"url":..,"sha256":..,"size":..}, ..., "universal":{...}}}
+///  "android":{"arm64-v8a":{"url":..,"sha256":..,"size":..}, ..., "universal":{...}},
+///  "windows":{"url":..,"sha256":..,"size":..}}
 @visibleForTesting
-UpdateInfo? pickUpdate(Map<String, dynamic> manifest, {required int currentBuild, required List<String> abis}) {
+UpdateInfo? pickUpdate(
+  Map<String, dynamic> manifest, {
+  required int currentBuild,
+  required List<String> abis,
+  String platform = 'android',
+}) {
   final build = (manifest['build'] as num?)?.toInt() ?? 0;
   if (build <= currentBuild) return null;
-  final android = manifest['android'] as Map<String, dynamic>?;
-  if (android == null) return null;
   Map<String, dynamic>? asset;
-  for (final abi in [...abis, 'universal']) {
-    if (android[abi] is Map<String, dynamic>) {
-      asset = android[abi] as Map<String, dynamic>;
-      break;
+  if (platform == 'windows') {
+    asset = manifest['windows'] is Map<String, dynamic> ? manifest['windows'] as Map<String, dynamic> : null;
+  } else {
+    final android = manifest['android'] as Map<String, dynamic>?;
+    if (android == null) return null;
+    for (final abi in [...abis, 'universal']) {
+      if (android[abi] is Map<String, dynamic>) {
+        asset = android[abi] as Map<String, dynamic>;
+        break;
+      }
     }
   }
   if (asset == null) return null;
@@ -61,10 +74,9 @@ UpdateInfo? pickUpdate(Map<String, dynamic> manifest, {required int currentBuild
 
 enum UpdatePhase { idle, checking, available, downloading, installing, upToDate, failed }
 
-/// Checks GitHub Releases for a newer APK, downloads it, verifies its SHA-256
-/// and hands it to Android's installer (one tap for the user).
-///
-/// Android only. Windows gets its own updater with the tray app.
+/// Checks GitHub Releases for a newer version, downloads it and verifies its SHA-256.
+/// Android: hands the APK to the system installer (one tap).
+/// Windows: runs the new Heatpaper-Setup.exe silently; it closes and reopens the app.
 class Updater extends ChangeNotifier {
   Updater();
 
@@ -76,7 +88,8 @@ class Updater extends ChangeNotifier {
   static const _checkEvery = Duration(hours: 6);
   static const _channel = MethodChannel('heatpaper/update');
 
-  static bool get isSupported => !kIsWeb && Platform.isAndroid;
+  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows);
+  static bool get _isWindows => !kIsWeb && Platform.isWindows;
 
   UpdatePhase phase = UpdatePhase.idle;
   UpdateInfo? available;
@@ -96,6 +109,15 @@ class Updater extends ChangeNotifier {
 
   Future<void> _loadInfo() async {
     if (_infoLoaded) return;
+    if (_isWindows) {
+      final p = await PackageInfo.fromPlatform();
+      currentVersion = p.version;
+      currentBuild = int.tryParse(p.buildNumber) ?? 0;
+      _cacheDir = Directory.systemTemp.path;
+      _infoLoaded = true;
+      notifyListeners();
+      return;
+    }
     final info = await _channel.invokeMapMethod<String, dynamic>('info');
     currentVersion = info?['versionName'] as String? ?? '';
     currentBuild = (info?['versionCode'] as num?)?.toInt() ?? 0;
@@ -138,7 +160,7 @@ class Updater extends ChangeNotifier {
         if (res.statusCode != 200) throw HttpException('Update server said ${res.statusCode}');
         final body = await res.transform(utf8.decoder).join();
         final manifest = jsonDecode(body) as Map<String, dynamic>;
-        available = pickUpdate(manifest, currentBuild: currentBuild, abis: _abis);
+        available = pickUpdate(manifest, currentBuild: currentBuild, abis: _abis, platform: _isWindows ? 'windows' : 'android');
       } finally {
         client.close();
       }
@@ -156,11 +178,11 @@ class Updater extends ChangeNotifier {
     final u = available;
     if (u == null || _cacheDir == null) return false;
     _set(UpdatePhase.downloading);
-    final dir = Directory('$_cacheDir/updates');
+    final dir = Directory('$_cacheDir/heatpaper-updates');
     try {
       if (dir.existsSync()) dir.deleteSync(recursive: true); // drop older downloads
       dir.createSync(recursive: true);
-      final file = File('${dir.path}/heatpaper-${u.version}.apk');
+      final file = File('${dir.path}/${_isWindows ? 'Heatpaper-Setup-${u.version}.exe' : 'heatpaper-${u.version}.apk'}');
       // Mobile connections drop; retry a couple of times before giving up.
       for (var attempt = 1;; attempt++) {
         try {
@@ -173,6 +195,13 @@ class Updater extends ChangeNotifier {
       }
 
       _set(UpdatePhase.installing);
+      if (_isWindows) {
+        // The installer closes this app, replaces it, and starts it again.
+        await Process.start(file.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], mode: ProcessStartMode.detached);
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await Desktop.quit();
+        return true;
+      }
       // Android asks once per app for "Install unknown apps"; wait for the user to come back.
       if (await _channel.invokeMethod<bool>('canInstall') != true) {
         await _channel.invokeMethod('openInstallPermission');

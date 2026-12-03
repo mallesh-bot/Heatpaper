@@ -9,6 +9,7 @@ import 'platform/updater.dart';
 import 'platform/wallpaper_bridge.dart';
 import 'ui/heatmap_screen.dart';
 import 'ui/settings_screen.dart';
+import 'ui/onboarding.dart';
 import 'ui/today_screen.dart';
 import 'ui/update_dialog.dart';
 
@@ -37,7 +38,9 @@ class HeatmapApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: theme(Brightness.light),
           darkTheme: theme(Brightness.dark),
-          home: HomeShell(store: store, wallpaper: wallpaper, updater: updater),
+          home: store.settings.onboarded
+              ? HomeShell(store: store, wallpaper: wallpaper, updater: updater)
+              : Onboarding(store: store, today: dateOnly(DateTime.now()), wallpaper: wallpaper),
         );
       },
     );
@@ -129,7 +132,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         final pages = [
           TodayScreen(store: widget.store, today: clock.today),
           HeatmapScreen(store: widget.store, today: clock.today, wallpaper: widget.wallpaper),
-          SettingsScreen(store: widget.store, today: clock.today, updater: widget.updater),
+          SettingsScreen(store: widget.store, today: clock.today, updater: widget.updater, wallpaper: widget.wallpaper),
         ];
         final wide = MediaQuery.sizeOf(context).width >= 720;
         if (wide) {

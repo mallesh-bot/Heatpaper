@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/store.dart';
 import '../heatmap/palette.dart';
 import '../models.dart';
+import '../platform/desktop.dart';
 import '../platform/updater.dart';
+import '../platform/wallpaper_bridge.dart';
+import '../links.dart';
 import 'format.dart';
 import 'update_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.store, required this.today, this.updater});
+  const SettingsScreen({super.key, required this.store, required this.today, this.updater, this.wallpaper});
 
   final AppStore store;
   final DateTime today;
   final Updater? updater;
+  final WallpaperBridge? wallpaper;
 
   Future<void> _checkNow(BuildContext context) async {
     final u = updater!;
@@ -98,7 +103,7 @@ class SettingsScreen extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       child: Wrap(spacing: 10, runSpacing: 10, children: [
                         for (final p in palettes)
-                          _PaletteChip(
+                          PaletteChip(
                             palette: p,
                             selected: p.id == s.paletteId,
                             onTap: () => store.updateSettings((x) => x.paletteId = p.id),
@@ -120,6 +125,10 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ]),
+
+                  if (Desktop.isWindows) _WindowsSection(wallpaper: wallpaper),
+
+                  _DevicesSection(store: store),
 
                   _Section(title: 'Account', children: [
                     ListTile(
@@ -148,6 +157,112 @@ class SettingsScreen extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+class _WindowsSection extends StatefulWidget {
+  const _WindowsSection({this.wallpaper});
+
+  final WallpaperBridge? wallpaper;
+
+  @override
+  State<_WindowsSection> createState() => _WindowsSectionState();
+}
+
+class _WindowsSectionState extends State<_WindowsSection> {
+  bool? wallpaperOn;
+  bool? startAtLogin;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final w = await widget.wallpaper?.isActive() ?? false;
+    final s = await Desktop.startAtLogin();
+    if (mounted) {
+      setState(() {
+        wallpaperOn = w;
+        startAtLogin = s;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(title: 'This PC', children: [
+      SwitchListTile(
+        secondary: const Icon(Icons.wallpaper_outlined),
+        title: const Text('Heatmap as desktop wallpaper'),
+        subtitle: const Text('Turning it off brings your old wallpaper back.'),
+        value: wallpaperOn ?? false,
+        onChanged: wallpaperOn == null
+            ? null
+            : (v) async {
+                setState(() => wallpaperOn = v);
+                v ? await widget.wallpaper?.open() : await widget.wallpaper?.turnOff();
+              },
+      ),
+      SwitchListTile(
+        secondary: const Icon(Icons.power_settings_new),
+        title: const Text('Start with Windows'),
+        subtitle: const Text('Runs in the tray so the wallpaper stays current.'),
+        value: startAtLogin ?? false,
+        onChanged: startAtLogin == null
+            ? null
+            : (v) async {
+                setState(() => startAtLogin = v);
+                await Desktop.setStartAtLogin(v);
+              },
+      ),
+      ListTile(
+        leading: const Icon(Icons.logout),
+        title: const Text('Quit Heatpaper'),
+        subtitle: const Text('Closing the window only hides it to the tray.'),
+        onTap: Desktop.quit,
+      ),
+    ]);
+  }
+}
+
+class _DevicesSection extends StatelessWidget {
+  const _DevicesSection({required this.store});
+
+  final AppStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = store.settings.devices;
+    final onPhone = !Desktop.isWindows;
+    final other = onPhone ? 'laptop (Windows)' : 'phone (Android)';
+    final link = onPhone ? windowsDownload : androidDownload;
+    return _Section(title: 'Your devices', children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: SegmentedButton<DeviceUse>(
+          segments: const [
+            ButtonSegment(value: DeviceUse.phone, icon: Icon(Icons.smartphone), label: Text('Phone')),
+            ButtonSegment(value: DeviceUse.laptop, icon: Icon(Icons.laptop), label: Text('Laptop')),
+            ButtonSegment(value: DeviceUse.both, icon: Icon(Icons.devices), label: Text('Both')),
+          ],
+          selected: {d},
+          onSelectionChanged: (v) => store.updateSettings((x) => x.devices = v.first),
+        ),
+      ),
+      if (d == DeviceUse.both || (onPhone ? d == DeviceUse.laptop : d == DeviceUse.phone))
+        ListTile(
+          leading: const Icon(Icons.download_outlined),
+          title: Text('Get Heatpaper on your $other'),
+          subtitle: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.copy, size: 20),
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: link));
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Download link copied')));
+          },
+        ),
+    ]);
   }
 }
 
@@ -229,8 +344,8 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _PaletteChip extends StatelessWidget {
-  const _PaletteChip({required this.palette, required this.selected, required this.onTap});
+class PaletteChip extends StatelessWidget {
+  const PaletteChip({super.key, required this.palette, required this.selected, required this.onTap});
 
   final Palette palette;
   final bool selected;

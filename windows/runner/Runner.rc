@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "app.heatmap" "\0"
-            VALUE "FileDescription", "heatmap_app" "\0"
+            VALUE "CompanyName", "Heatpaper" "\0"
+            VALUE "FileDescription", "Heatpaper" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "heatmap_app" "\0"
+            VALUE "InternalName", "Heatpaper" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 app.heatmap. All rights reserved." "\0"
-            VALUE "OriginalFilename", "heatmap_app.exe" "\0"
-            VALUE "ProductName", "heatmap_app" "\0"
+            VALUE "OriginalFilename", "Heatpaper.exe" "\0"
+            VALUE "ProductName", "Heatpaper" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

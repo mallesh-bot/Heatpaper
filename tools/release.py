@@ -12,6 +12,7 @@ Every release MUST be signed with the same key (android/key.properties) or
 phones refuse the update. Keep a backup of that key.
 """
 import argparse
+import os
 import hashlib
 import json
 import re
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "mallesh-bot/Heatpaper"
 ABIS = ["arm64-v8a", "armeabi-v7a", "x86_64"]
 FLUTTER = shutil.which("flutter") or "flutter"
+ISCC = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Inno Setup 6" / "ISCC.exe"
 
 
 def run(*cmd, **kw):
@@ -44,10 +46,13 @@ def main():
     ap.add_argument("version", help="e.g. 1.0.1")
     ap.add_argument("--notes", default="", help="What's new (shown in the update dialog)")
     ap.add_argument("--local", metavar="BASE_URL", help="test mode: no git, no GitHub")
+    ap.add_argument("--no-windows", action="store_true", help="skip the Windows installer")
     a = ap.parse_args()
 
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
         sys.exit("version must look like 1.2.3")
+    if not a.no_windows and not ISCC.exists():
+        sys.exit(f"Inno Setup not found at {ISCC} (winget install JRSoftware.InnoSetup), or pass --no-windows")
     if not (ROOT / "android" / "key.properties").exists():
         sys.exit("android/key.properties missing: release builds must use the Heatpaper signing key")
 
@@ -73,6 +78,8 @@ def main():
     try:
         run(FLUTTER, "build", "apk", "--split-per-abi", *common)
         run(FLUTTER, "build", "apk", *common)
+        if not a.no_windows:
+            run(FLUTTER, "build", "windows", "--release", f"--build-name={a.version}", f"--build-number={build}")
     except subprocess.CalledProcessError:
         pubspec.write_text(text, encoding="utf-8")
         raise
@@ -93,6 +100,11 @@ def main():
         android[key] = {"url": f"{base}/{name}", "sha256": sha256(dst), "size": dst.stat().st_size}
 
     manifest = {"version": a.version, "build": build, "notes": a.notes, "android": android}
+
+    if not a.no_windows:
+        run(str(ISCC), "/Q", f"/DAppVersion={a.version}", f"/DOutputDir={out}", str(ROOT / "windows" / "installer" / "heatpaper.iss"))
+        setup = out / "Heatpaper-Setup.exe"
+        manifest["windows"] = {"url": f"{base}/Heatpaper-Setup.exe", "sha256": sha256(setup), "size": setup.stat().st_size}
     (out / "latest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(json.dumps(manifest, indent=2))
 

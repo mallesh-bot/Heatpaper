@@ -64,10 +64,24 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
             ),
           ),
           const SizedBox(width: 8),
-          if (on)
+          if (on && WallpaperBridge.canTurnOff)
+            TextButton(
+              onPressed: () async {
+                await widget.wallpaper!.turnOff();
+                _checkWallpaper();
+              },
+              child: const Text('Turn off'),
+            )
+          else if (on)
             TextButton(onPressed: () => widget.wallpaper!.open(), child: const Text('Change'))
           else
-            FilledButton(onPressed: () => widget.wallpaper!.open(), child: const Text('Set as wallpaper')),
+            FilledButton(
+              onPressed: () async {
+                await widget.wallpaper!.open();
+                _checkWallpaper();
+              },
+              child: const Text('Set as wallpaper'),
+            ),
         ]),
       ),
     );
