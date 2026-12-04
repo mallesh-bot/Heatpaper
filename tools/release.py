@@ -120,7 +120,11 @@ def main():
     assets = [str(p) for p in sorted(out.iterdir())]
     run("gh", "release", "create", tag, *assets, "--repo", REPO, "--title", f"Heatpaper {a.version}",
         "--notes", a.notes or f"Heatpaper {a.version}", "--latest")
-    print(f"\nPublished. Download link for friends: https://github.com/{REPO}/releases/latest/download/Heatpaper.apk")
+    print("\nPublished. Download links for friends:")
+    print(f"  Android: https://github.com/{REPO}/releases/latest/download/Heatpaper.apk")
+    if not a.no_windows:
+        print(f"  Windows: https://github.com/{REPO}/releases/latest/download/Heatpaper-Setup.exe")
+    print(f"  Mac (GitHub adds it a few minutes later): https://github.com/{REPO}/releases/latest/download/Heatpaper-macOS.zip")
 
 
 if __name__ == "__main__":
