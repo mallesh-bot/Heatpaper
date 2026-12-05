@@ -89,6 +89,12 @@ class Updater extends ChangeNotifier {
   static const _channel = MethodChannel('heatpaper/update');
 
   static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows || Platform.isMacOS);
+
+  /// Set for app-store builds (--dart-define=STORE=galaxy): the store installs updates, not us.
+  static const store = String.fromEnvironment('STORE');
+
+  /// False in store builds; the About row then shows only the version.
+  static bool get selfUpdates => isSupported && store.isEmpty;
   static bool get _isWindows => !kIsWeb && Platform.isWindows;
   static bool get _isMac => !kIsWeb && Platform.isMacOS;
 
@@ -135,7 +141,7 @@ class Updater extends ChangeNotifier {
 
   /// Returns the update if one is available. Background checks run at most every 6 hours.
   Future<UpdateInfo?> check({bool force = false}) async {
-    if (!isSupported) return null;
+    if (!selfUpdates) return null;
     if (phase == UpdatePhase.downloading || phase == UpdatePhase.installing) return available;
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;

@@ -49,6 +49,11 @@ android {
         }
     }
 
+    // Store builds (-P store=galaxy) leave out the self-updater; the store updates the app.
+    if (project.hasProperty("store")) {
+        sourceSets.getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
+    }
+
     buildTypes {
         release {
             // Falls back to the debug key only on machines without key.properties (never publish those).

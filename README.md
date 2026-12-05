@@ -27,6 +27,12 @@ python tools/release.py 1.0.1 --notes "What changed"
 Bumps the version, builds signed APKs, tags, pushes and creates the GitHub Release
 with `latest.json`. Installed apps see it within 6 hours (or via Settings > Check for updates).
 
+Store builds: `release.py` also writes `build/store/Heatpaper-<version>-galaxy.apk` for the
+Galaxy Store (no self-updater; built with `-P store=galaxy --dart-define=STORE=galaxy`).
+Listing text and screenshots are in `store/galaxy/`.
+
+Website and privacy policy: `docs/` (GitHub Pages, https://mallesh-bot.github.io/Heatpaper/).
+
 Friends install from:
 - Android: https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk
 - Windows: https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-Setup.exe

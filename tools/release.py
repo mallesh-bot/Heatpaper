@@ -101,6 +101,14 @@ def main():
 
     manifest = {"version": a.version, "build": build, "notes": a.notes, "android": android}
 
+    # Galaxy Store copy: same app and key, minus the self-updater (the store updates it).
+    # Built after the copies above because it overwrites app-release.apk. Not uploaded to GitHub.
+    store_dir = ROOT / "build" / "store"
+    shutil.rmtree(store_dir, ignore_errors=True)
+    store_dir.mkdir(parents=True)
+    run(FLUTTER, "build", "apk", *common, "-P", "store=galaxy", "--dart-define=STORE=galaxy")
+    shutil.copy2(apk_dir / "app-release.apk", store_dir / f"Heatpaper-{a.version}-galaxy.apk")
+
     if not a.no_windows:
         run(str(ISCC), "/Q", f"/DAppVersion={a.version}", f"/DOutputDir={out}", str(ROOT / "windows" / "installer" / "heatpaper.iss"))
         setup = out / "Heatpaper-Setup.exe"
@@ -125,6 +133,7 @@ def main():
     if not a.no_windows:
         print(f"  Windows: https://github.com/{REPO}/releases/latest/download/Heatpaper-Setup.exe")
     print(f"  Mac (GitHub adds it a few minutes later): https://github.com/{REPO}/releases/latest/download/Heatpaper-macOS.zip")
+    print(f"\nGalaxy Store: upload the APK in {store_dir} (Seller Portal > Heatpaper > Binary)")
 
 
 if __name__ == "__main__":

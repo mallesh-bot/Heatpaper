@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heatpaper: your to-do list as a heatmap wallpaper</title>
+<meta name="description" content="Add the few tasks that matter each day. Tick them off and your phone or laptop wallpaper fills in like a heatmap. Free and open source.">
+<link rel="icon" type="image/png" href="img/icon.png">
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --line: #26304a; --text: #e8ecf5; --muted: #9aa6bf;
+    --c0: #2a3550; --c1: #14286b; --c2: #1d4ed8; --c3: #3b82f6; --c4: #93c5fd; --accent: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 22px 0; font-weight: 600; font-size: 18px; }
+  header img { width: 32px; height: 32px; border-radius: 8px; }
+  header nav { margin-left: auto; display: flex; gap: 18px; font-weight: 400; font-size: 15px; }
+  header nav a { color: var(--muted); text-decoration: none; }
+  header nav a:hover { color: var(--text); }
+
+  .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; padding: 40px 0 56px; }
+  h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .lead { color: var(--muted); font-size: 18px; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; padding: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
+  .grid i { aspect-ratio: 1; border-radius: 4px; background: var(--c0); transition: background .5s; }
+  .grid i.today { outline: 2px solid #fff; outline-offset: 1px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 12px; background: var(--c3); color: #fff; text-decoration: none; font-weight: 600; font-size: 17px; border: 0; }
+  .btn:hover { background: var(--c2); }
+  .btn svg { width: 20px; height: 20px; fill: currentColor; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 10px; }
+  .others { margin-top: 18px; font-size: 15px; color: var(--muted); }
+  .others a { margin-right: 14px; }
+
+  section { padding: 48px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; margin: 0 0 24px; letter-spacing: -0.01em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c2); font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+
+  .shots { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 8px; }
+  .shots img { height: 420px; border-radius: 16px; border: 1px solid var(--line); flex: none; }
+  .shots img.wide { height: 300px; align-self: center; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tabs button { background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font: inherit; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--c2); color: #fff; border-color: var(--c2); }
+  .steps { display: none; } .steps.on { display: block; }
+  ol.how { margin: 0; padding-left: 22px; } ol.how li { margin: 0 0 10px; }
+  .note { color: var(--muted); font-size: 14px; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13px; word-break: break-all; }
+
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); margin-right: 16px; }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 16px; }
+    header nav a.hide-sm { display: none; }
+    .shots img { height: 340px; } .shots img.wide { height: 200px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="img/icon.png" alt="">Heatpaper
+    <nav>
+      <a href="#how" class="hide-sm">How it works</a>
+      <a href="#safe">Is it safe?</a>
+      <a href="https://github.com/mallesh-bot/Heatpaper">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Your to-do list, painted on your wallpaper.</h1>
+      <p class="lead">Add the few tasks that matter each day. Tick them off and today's square fills in. Every time you unlock your phone or look at your desktop, you see how your year is going.</p>
+      <a id="main-btn" class="btn" href="#download"><svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5z"/></svg><span>Download Heatpaper</span></a>
+      <div id="main-sub" class="sub">Free, no account, no ads. Open source.</div>
+      <div class="others" id="others"></div>
+    </div>
+    <div class="grid" id="grid" aria-hidden="true"></div>
+  </div>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <div class="cards">
+      <div class="card"><div class="num">1</div><h3>Install it</h3><p>On your phone, your laptop, or both. It takes about a minute.</p></div>
+      <div class="card"><div class="num">2</div><h3>Add today's tasks</h3><p>Just the 3 to 5 that matter. Unfinished ones can roll over to tomorrow.</p></div>
+      <div class="card"><div class="num">3</div><h3>Tick them off</h3><p>The more you finish, the brighter today's square. Your wallpaper updates on its own.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What it looks like</h2>
+    <div class="shots">
+      <img src="img/phone-wallpaper.png" alt="Phone home screen with the heatmap wallpaper" loading="lazy">
+      <img src="img/phone-today.png" alt="Today's tasks in the app" loading="lazy">
+      <img src="img/phone-heatmap.png" alt="Heatmap preview in the app" loading="lazy">
+      <img class="wide" src="img/desktop.png" alt="The same heatmap as a laptop wallpaper" loading="lazy">
+    </div>
+  </section>
+
+  <section id="download">
+    <h2>Install</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="android">Android</button>
+      <button role="tab" data-t="windows">Windows</button>
+      <button role="tab" data-t="mac">Mac</button>
+      <button role="tab" data-t="iphone">iPhone</button>
+    </div>
+
+    <div class="steps" id="t-android">
+      <p><b>Samsung phone?</b> Get it from the <b>Galaxy Store</b>: search "Heatpaper". <span class="note">(Coming soon.)</span></p>
+      <p>Any other Android phone (Android 8 or newer):</p>
+      <ol class="how">
+        <li><a class="dl" data-k="android" href="https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk">Download Heatpaper.apk</a> <span class="note size" data-k="android"></span></li>
+        <li>Open the downloaded file. Android asks if your browser may install apps: tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li>
+        <li>Tap <b>Install</b>, then <b>Open</b>.</li>
+        <li>Follow the short setup and tap <b>Set wallpaper</b>. Done: no other settings needed.</li>
+      </ol>
+      <p class="note">Android shows that "allow" step for every app that doesn't come from an app store. It's a one-time switch for your browser, and you can turn it off again after installing. Heatpaper updates itself after that.</p>
+    </div>
+
+    <div class="steps" id="t-windows">
+      <ol class="how">
+        <li><a class="dl" data-k="windows" href="https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-Setup.exe">Download Heatpaper-Setup.exe</a> <span class="note size" data-k="windows"></span></li>
+        <li>Run it. If Windows shows "Windows protected your PC", click <b>More info</b> then <b>Run anyway</b>. That appears for apps from small developers without a paid certificate.</li>
+        <li>Heatpaper opens, sets your wallpaper and starts with Windows from now on. Closing the window keeps it in the tray.</li>
+      </ol>
+      <p class="note">Windows 10 or 11. Turning the wallpaper off in Settings brings your old one back.</p>
+    </div>
+
+    <div class="steps" id="t-mac">
+      <ol class="how">
+        <li><a href="https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-macOS.zip">Download Heatpaper-macOS.zip</a> and open it.</li>
+        <li>Drag <b>Heatpaper</b> into <b>Applications</b>.</li>
+        <li>The first time, right-click Heatpaper and choose <b>Open</b>, then <b>Open</b> again. macOS asks this once for apps not from the App Store.</li>
+      </ol>
+      <p class="note">The Mac version is new. If something looks wrong, please <a href="https://github.com/mallesh-bot/Heatpaper/issues">tell us</a>.</p>
+    </div>
+
+    <div class="steps" id="t-iphone">
+      <p>Not yet. Apple doesn't let apps change the wallpaper, so the iPhone version will work differently (a home-screen widget or a Shortcut). It's on the way.</p>
+    </div>
+  </section>
+
+  <section id="safe">
+    <h2>Is it safe?</h2>
+    <div class="cards">
+      <div class="card"><h3>Your tasks stay on your device</h3><p>No account, no sign-in, no ads, no tracking. Nothing you type is sent anywhere. <a href="privacy.html">Privacy policy</a></p></div>
+      <div class="card"><h3>All the code is public</h3><p>Anyone can read exactly what Heatpaper does on <a href="https://github.com/mallesh-bot/Heatpaper">GitHub</a>, and every download is built from it.</p></div>
+      <div class="card"><h3>Few permissions</h3><p>Android: internet (only to check for updates) and installing its own updates. It can't read your photos, contacts, messages or location.</p></div>
+      <div class="card"><h3>Check the file yourself</h3><p>Every release lists a SHA-256 fingerprint; the app checks it before installing an update.<span id="sha"></span></p></div>
+    </div>
+  </section>
+
+  <footer>
+    <a href="https://github.com/mallesh-bot/Heatpaper/releases">All versions</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="https://github.com/mallesh-bot/Heatpaper/issues">Report a problem</a>
+    <span id="ver"></span>
+  </footer>
+</div>
+
+<script>
+  // Hero: a small heatmap that slowly fills in.
+  const grid = document.getElementById('grid');
+  const shades = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+  const cells = [];
+  for (let i = 0; i < 98; i++) { const c = document.createElement('i'); grid.appendChild(c); cells.push(c); }
+  let day = 0;
+  function fill() {
+    if (day >= cells.length) { cells.forEach(c => { c.style.background = ''; c.className = ''; }); day = 0; }
+    cells.forEach(c => c.classList.remove('today'));
+    const r = Math.random();
+    cells[day].style.background = r < 0.08 ? '#05070c' : shades[Math.min(3, Math.floor(r * 4.2))];
+    cells[day].classList.add('today');
+    day++;
+  }
+  for (let i = 0; i < 60; i++) fill();
+  setInterval(fill, 700);
+
+  // Pick the right download for this device.
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iphone' : /Android/.test(ua) ? 'android'
+    : /Mac/.test(ua) ? 'mac' : /Win/.test(ua) ? 'windows' : 'android';
+  const links = {
+    android: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk', 'Download for Android'],
+    windows: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-Setup.exe', 'Download for Windows'],
+    mac: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-macOS.zip', 'Download for Mac'],
+  };
+  const btn = document.getElementById('main-btn');
+  if (links[os]) {
+    btn.href = links[os][0];
+    btn.querySelector('span').textContent = links[os][1];
+    btn.addEventListener('click', () => { show(os); setTimeout(() => location.hash = 'download', 300); });
+  } else {
+    btn.querySelector('span').textContent = 'iPhone: coming soon';
+  }
+  const names = { android: 'Android', windows: 'Windows', mac: 'Mac' };
+  document.getElementById('others').innerHTML = 'Also for: ' + Object.keys(names).filter(k => k !== os)
+    .map(k => `<a href="#download" data-t="${k}">${names[k]}</a>`).join('');
+  document.querySelectorAll('#others a').forEach(a => a.addEventListener('click', () => show(a.dataset.t)));
+
+  // Install tabs
+  function show(t) {
+    document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+    document.querySelectorAll('.steps').forEach(s => s.classList.toggle('on', s.id === 't-' + t));
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
+  show(os);
+
+  // Version, sizes and fingerprint from the latest GitHub release.
+  fetch('https://api.github.com/repos/mallesh-bot/Heatpaper/releases/latest').then(r => r.ok ? r.json() : null).then(rel => {
+    if (!rel) return;
+    document.getElementById('ver').textContent = 'Latest: ' + rel.tag_name;
+    const mb = n => (n / 1048576).toFixed(0) + ' MB';
+    const find = name => (rel.assets || []).find(a => a.name === name);
+    const apk = find('Heatpaper.apk'), exe = find('Heatpaper-Setup.exe');
+    document.querySelectorAll('.size').forEach(s => {
+      const a = s.dataset.k === 'android' ? apk : exe;
+      if (a) s.textContent = '(' + mb(a.size) + ', version ' + rel.tag_name.replace(/^v/, '') + ')';
+    });
+    if (apk && apk.digest) document.getElementById('sha').innerHTML = '<br>Android: <code>' + apk.digest.replace('sha256:', '') + '</code>';
+  }).catch(() => {});
+</script>
+</body>
+</html>

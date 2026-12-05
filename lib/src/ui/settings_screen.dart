@@ -296,7 +296,7 @@ class _AboutSectionState extends State<_AboutSection> {
             title: const Text('Heatpaper'),
             subtitle: Text(u.currentVersion.isEmpty ? ' ' : 'Version ${u.currentVersion}'),
           ),
-          ListTile(
+          if (Updater.selfUpdates) ListTile(
             leading: checking
                 ? const SizedBox(width: 24, height: 24, child: Padding(padding: EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2.5)))
                 : const Icon(Icons.system_update_outlined),
