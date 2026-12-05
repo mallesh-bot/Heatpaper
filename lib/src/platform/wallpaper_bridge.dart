@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Directory, File, Platform;
+import 'dart:io' show Directory, File, FileMode, Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -39,6 +39,10 @@ class WallpaperBridge {
   Timer? _midnight;
   bool _winOn = false;
   int _flip = 0;
+  Timer? _guard;
+  bool _applying = false;
+  String? _lastFile;
+  DateTime? _lastDay;
 
   static bool get _isWindows => !kIsWeb && (Platform.isWindows || Platform.isMacOS); // laptop wallpaper
   static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows || Platform.isMacOS);
@@ -84,8 +88,52 @@ class WallpaperBridge {
     final prefs = await SharedPreferences.getInstance();
     _winOn = prefs.getBool(_winOnKey) ?? false;
     _scheduleMidnight();
-    if (_winOn) await _applyWindows();
+    // Every 2 minutes: if Windows (theme sync, a slideshow, another app) put a different
+    // wallpaper back, or the day changed while the laptop slept, draw ours again.
+    _guard?.cancel();
+    _guard = Timer.periodic(const Duration(minutes: 2), (_) => _ensureWindows());
+    if (_winOn) await _applyWithRetry();
   }
+
+  /// Right after sign-in the desktop may not be ready, and Windows can still apply the
+  /// theme's wallpaper after us, so keep trying for a few minutes.
+  Future<void> _applyWithRetry() async {
+    for (final wait in const [0, 5, 20, 60, 180]) {
+      if (wait > 0) await Future<void>.delayed(Duration(seconds: wait));
+      if (!_winOn) return;
+      if (await _applyWindows()) {
+        if (wait >= 20) return; // late enough that the sign-in theme has settled
+      }
+    }
+  }
+
+  Future<void> _ensureWindows() async {
+    if (!_winOn || _applying) return;
+    try {
+      final current = await _desktop.invokeMethod<String>('getWallpaper') ?? '';
+      final ours = _lastFile != null && current.toLowerCase() == _lastFile!.toLowerCase() && File(_lastFile!).existsSync();
+      final sameDay = _lastDay != null && dateOnly(DateTime.now()) == _lastDay;
+      if (!ours || !sameDay) {
+        _log('wallpaper was "${ours ? 'ours' : current}", day current: $sameDay; redrawing');
+        await _applyWindows();
+      }
+    } catch (e) {
+      _log('check failed: $e');
+    }
+  }
+
+  void _log(String msg) {
+    debugPrint(msg);
+    try {
+      final f = File('${_wallpaperDir().path}${Platform.pathSeparator}heatpaper.log');
+      if (f.existsSync() && f.lengthSync() > 200000) f.deleteSync();
+      f.writeAsStringSync('${DateTime.now().toIso8601String()} $msg\n', mode: FileMode.append);
+    } catch (_) {}
+  }
+
+  static Directory _wallpaperDir() => Directory(Platform.isMacOS
+      ? '${Platform.environment['HOME']}/Library/Application Support/Heatpaper'
+      : '${Platform.environment['LOCALAPPDATA']}${Platform.pathSeparator}Heatpaper');
 
   void _scheduleMidnight() {
     _midnight?.cancel();
@@ -98,8 +146,11 @@ class WallpaperBridge {
   }
 
   /// Draws today's heatmap at screen size and makes it the desktop wallpaper.
-  Future<void> _applyWindows() async {
-    if (!_winOn) return;
+  /// Returns true when Windows accepted it.
+  Future<bool> _applyWindows() async {
+    if (!_winOn) return false;
+    if (_applying) return false;
+    _applying = true;
     try {
       final screen = await _desktop.invokeMapMethod<String, dynamic>('screenSize');
       final w = (screen?['width'] as int?) ?? 1920;
@@ -114,19 +165,27 @@ class WallpaperBridge {
         revision: store.revision,
       );
       final png = await renderWallpaperPng(painter, Size(w.toDouble(), h.toDouble()));
-      final dir = Directory(Platform.isMacOS
-          ? '${Platform.environment['HOME']}/Library/Application Support/Heatpaper'
-          : '${Platform.environment['LOCALAPPDATA']}\\Heatpaper');
+      final dir = _wallpaperDir();
       dir.createSync(recursive: true);
       // Alternate file names: Windows sometimes keeps showing a cached image for the same path.
       _flip ^= 1;
       final file = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'a' : 'b'}.png');
       await file.writeAsBytes(png, flush: true);
-      await _desktop.invokeMethod('setWallpaper', {'path': file.path});
+      final ok = await _desktop.invokeMethod<bool>('setWallpaper', {'path': file.path}) ?? false;
+      if (!ok) {
+        _log('Windows refused the wallpaper');
+        return false;
+      }
+      _lastFile = file.path;
+      _lastDay = dateOnly(DateTime.now());
       final other = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'b' : 'a'}.png');
       if (other.existsSync()) other.deleteSync();
+      return true;
     } catch (e) {
-      debugPrint('wallpaper update failed: $e');
+      _log('wallpaper update failed: $e');
+      return false;
+    } finally {
+      _applying = false;
     }
   }
 

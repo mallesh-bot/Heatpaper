@@ -2,6 +2,7 @@
 
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 
 #include <string>
 
@@ -78,6 +79,14 @@ bool SetStartAtLogin(bool on) {
   return r == ERROR_SUCCESS;
 }
 
+// IDesktopWallpaper reads and sets what each monitor really shows (Windows 8+).
+// The older SystemParametersInfo path is kept as a fallback.
+IDesktopWallpaper* OpenDesktopWallpaper() {
+  IDesktopWallpaper* dw = nullptr;
+  if (FAILED(::CoCreateInstance(__uuidof(DesktopWallpaper), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&dw)))) return nullptr;
+  return dw;
+}
+
 bool SetWallpaper(const std::wstring& path) {
   // "Fill" so the image covers the screen without bars.
   HKEY key;
@@ -88,11 +97,38 @@ bool SetWallpaper(const std::wstring& path) {
     ::RegSetValueExW(key, L"TileWallpaper", 0, REG_SZ, reinterpret_cast<const BYTE*>(tile), sizeof(tile));
     ::RegCloseKey(key);
   }
-  return ::SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, (PVOID)path.c_str(),
-                                 SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE) != FALSE;
+  bool ok = false;
+  if (IDesktopWallpaper* dw = OpenDesktopWallpaper()) {
+    dw->Enable(TRUE);
+    dw->SetPosition(DWPOS_FILL);
+    // nullptr = every monitor; this also stops a slideshow or "Windows spotlight" background.
+    ok = SUCCEEDED(dw->SetWallpaper(nullptr, path.c_str()));
+    dw->Release();
+  }
+  // Also update the classic setting so it survives sign-out and older shells agree.
+  bool spi = ::SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, (PVOID)path.c_str(),
+                                     SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE) != FALSE;
+  return ok || spi;
 }
 
 std::wstring GetWallpaper() {
+  if (IDesktopWallpaper* dw = OpenDesktopWallpaper()) {
+    std::wstring result;
+    UINT count = 0;
+    if (SUCCEEDED(dw->GetMonitorDevicePathCount(&count)) && count > 0) {
+      LPWSTR monitor = nullptr;
+      if (SUCCEEDED(dw->GetMonitorDevicePathAt(0, &monitor))) {
+        LPWSTR wp = nullptr;
+        if (SUCCEEDED(dw->GetWallpaper(monitor, &wp)) && wp) {
+          result = wp;
+          ::CoTaskMemFree(wp);
+        }
+        ::CoTaskMemFree(monitor);
+      }
+    }
+    dw->Release();
+    if (!result.empty()) return result;
+  }
   wchar_t buf[MAX_PATH] = {0};
   ::SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, buf, 0);
   return buf;
