@@ -35,6 +35,7 @@ class WallpaperBridge {
   static const snapshotKey = 'heatmap_wallpaper_v1';
   static const _winOnKey = 'win_wallpaper_on';
   static const _winPrevKey = 'win_wallpaper_previous';
+  static const _winDirKey = 'win_wallpaper_dir'; // index into _wallpaperDirs() that Windows accepted
   Timer? _debounce;
   Timer? _midnight;
   bool _winOn = false;
@@ -125,15 +126,64 @@ class WallpaperBridge {
   void _log(String msg) {
     debugPrint(msg);
     try {
-      final f = File('${_wallpaperDir().path}${Platform.pathSeparator}heatpaper.log');
+      final dir = _appDir()..createSync(recursive: true);
+      final f = File('${dir.path}${Platform.pathSeparator}heatpaper.log');
       if (f.existsSync() && f.lengthSync() > 200000) f.deleteSync();
       f.writeAsStringSync('${DateTime.now().toIso8601String()} $msg\n', mode: FileMode.append);
     } catch (_) {}
   }
 
-  static Directory _wallpaperDir() => Directory(Platform.isMacOS
+  static Directory _appDir() => Directory(Platform.isMacOS
       ? '${Platform.environment['HOME']}/Library/Application Support/Heatpaper'
       : '${Platform.environment['LOCALAPPDATA']}${Platform.pathSeparator}Heatpaper');
+
+  /// Where the wallpaper image can live, best first. Some Windows setups silently ignore
+  /// wallpapers stored under AppData (except Temp), so Pictures comes first and each
+  /// apply is checked; if Windows didn't show it, the next folder is tried.
+  static List<Directory> _wallpaperDirs() {
+    if (!Platform.isWindows) return [_appDir()];
+    final env = Platform.environment;
+    final sep = Platform.pathSeparator;
+    return [
+      if (env['USERPROFILE'] != null && Directory('${env['USERPROFILE']}${sep}Pictures').existsSync())
+        Directory('${env['USERPROFILE']}${sep}Pictures${sep}Heatpaper'),
+      Directory('${env['LOCALAPPDATA']}${sep}Temp${sep}Heatpaper'),
+      _appDir(),
+    ];
+  }
+
+  int _dirIndex = 0;
+
+  Directory _wallpaperDir() {
+    final dirs = _wallpaperDirs();
+    return dirs[_dirIndex.clamp(0, dirs.length - 1)];
+  }
+
+  /// The image Windows actually displays; it is rewritten every time a wallpaper really applies.
+  static File get _shownWallpaper => File(
+      '${Platform.environment['APPDATA']}${Platform.pathSeparator}Microsoft${Platform.pathSeparator}Windows'
+      '${Platform.pathSeparator}Themes${Platform.pathSeparator}TranscodedWallpaper');
+
+  static DateTime? _shownStamp() {
+    try {
+      final f = _shownWallpaper;
+      return f.existsSync() ? f.lastModifiedSync() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Waits a few seconds for Windows to redraw the desktop with the new image.
+  /// Returns null when it can't tell (no TranscodedWallpaper on this system).
+  static Future<bool?> _windowsShowed(DateTime? before) async {
+    if (before == null) return null;
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final now = _shownStamp();
+      if (now != null && now != before) return true;
+    }
+    return false;
+  }
 
   void _scheduleMidnight() {
     _midnight?.cancel();
@@ -165,27 +215,54 @@ class WallpaperBridge {
         revision: store.revision,
       );
       final png = await renderWallpaperPng(painter, Size(w.toDouble(), h.toDouble()));
-      final dir = _wallpaperDir();
-      dir.createSync(recursive: true);
-      // Alternate file names: Windows sometimes keeps showing a cached image for the same path.
-      _flip ^= 1;
-      final file = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'a' : 'b'}.png');
-      await file.writeAsBytes(png, flush: true);
-      final ok = await _desktop.invokeMethod<bool>('setWallpaper', {'path': file.path}) ?? false;
-      if (!ok) {
-        _log('Windows refused the wallpaper');
-        return false;
+      final dirs = _wallpaperDirs();
+      final prefs = await SharedPreferences.getInstance();
+      _dirIndex = (prefs.getInt(_winDirKey) ?? 0).clamp(0, dirs.length - 1);
+      // Try the remembered folder first, then the others.
+      for (var tries = 0; tries < dirs.length; tries++) {
+        final dir = _wallpaperDir();
+        dir.createSync(recursive: true);
+        // Alternate file names: Windows sometimes keeps showing a cached image for the same path.
+        _flip ^= 1;
+        final file = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'a' : 'b'}.png');
+        await file.writeAsBytes(png, flush: true);
+        final before = Platform.isWindows ? _shownStamp() : null;
+        final ok = await _desktop.invokeMethod<bool>('setWallpaper', {'path': file.path}) ?? false;
+        final showed = ok && Platform.isWindows ? await _windowsShowed(before) : ok;
+        if (showed != false) {
+          _lastFile = file.path;
+          _lastDay = dateOnly(DateTime.now());
+          final other = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'b' : 'a'}.png');
+          if (other.existsSync()) other.deleteSync();
+          await prefs.setInt(_winDirKey, _dirIndex);
+          _cleanOtherDirs(dirs, dir);
+          return true;
+        }
+        _log(ok ? 'Windows ignored the wallpaper in ${dir.path}; trying the next folder'
+                : 'Windows refused the wallpaper in ${dir.path}; trying the next folder');
+        if (file.existsSync()) file.deleteSync();
+        _dirIndex = (_dirIndex + 1) % dirs.length;
       }
-      _lastFile = file.path;
-      _lastDay = dateOnly(DateTime.now());
-      final other = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'b' : 'a'}.png');
-      if (other.existsSync()) other.deleteSync();
-      return true;
+      _log('no folder worked; will retry');
+      return false;
     } catch (e) {
       _log('wallpaper update failed: $e');
       return false;
     } finally {
       _applying = false;
+    }
+  }
+
+  /// Removes our old wallpaper images from folders we no longer use.
+  void _cleanOtherDirs(List<Directory> dirs, Directory keep) {
+    for (final d in dirs) {
+      if (d.path == keep.path || !d.existsSync()) continue;
+      for (final n in const ['wallpaper_a.png', 'wallpaper_b.png']) {
+        try {
+          final f = File('${d.path}${Platform.pathSeparator}$n');
+          if (f.existsSync()) f.deleteSync();
+        } catch (_) {}
+      }
     }
   }
 
