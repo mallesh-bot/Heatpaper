@@ -8,9 +8,9 @@
 
 **Price:** Free. No in-app purchases. No ads.
 
-**Privacy policy URL:** https://mallesh-bot.github.io/Heatpaper/privacy.html
+**Privacy policy URL:** https://heatpaper.pages.dev/privacy
 
-**Website:** https://mallesh-bot.github.io/Heatpaper/
+**Website:** https://heatpaper.pages.dev/
 
 **Support:** https://github.com/mallesh-bot/Heatpaper/issues
 (Samsung also asks for a support email. It is shown publicly, so use one you don't mind sharing.)

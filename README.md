@@ -31,7 +31,7 @@ Store builds: `release.py` also writes `build/store/Heatpaper-<version>-galaxy.a
 Galaxy Store (no self-updater; built with `-P store=galaxy --dart-define=STORE=galaxy`).
 Listing text and screenshots are in `store/galaxy/`.
 
-Website and privacy policy: `docs/` (GitHub Pages, https://mallesh-bot.github.io/Heatpaper/).
+Website and privacy policy: `docs/` (Cloudflare Pages, https://heatpaper.pages.dev/; the old GitHub Pages address redirects there).
 
 Friends install from:
 - Android: https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk
