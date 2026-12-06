@@ -92,7 +92,12 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   }
 
   Future<void> _setPhoneWallpaper() async {
-    await widget.wallpaper?.open(); // result is checked when the app resumes
+    // Setting a wallpaper changes the phone's colour theme, and Android restarts the app.
+    // Finish setup first (and save right away) so we don't come back to the welcome page.
+    final bridge = widget.wallpaper;
+    await _finish();
+    await widget.store.save();
+    await bridge?.open();
   }
 
   @override
