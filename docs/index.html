@@ -58,7 +58,19 @@
   footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
   footer a { color: var(--muted); margin-right: 16px; }
 
+  .install { display: grid; grid-template-columns: 1fr 280px; gap: 32px; align-items: start; }
+  .video { margin: 0; text-align: center; }
+  .video video { width: 100%; border-radius: 22px; border: 1px solid var(--line); background: #000; }
+  .video figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .qr { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 18px; font-size: 14px; color: var(--muted); }
+  .qr b { color: var(--text); }
+  .qr img { width: 112px; height: 112px; border-radius: 8px; flex: none; }
+  .hero .qr { margin: 22px 0 0; max-width: 400px; }
+  body.phone .desk-only { display: none; }
+
   @media (max-width: 760px) {
+    .install { grid-template-columns: 1fr; }
+    .video video { max-width: 280px; }
     .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 16px; }
     header nav a.hide-sm { display: none; }
     .shots img { height: 340px; } .shots img.wide { height: 200px; }
@@ -83,6 +95,7 @@
       <a id="main-btn" class="btn" href="#download"><svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5z"/></svg><span>Download Heatpaper</span></a>
       <div id="main-sub" class="sub">Free, no account, no ads. Open source.</div>
       <div class="others" id="others"></div>
+      <div class="qr desk-only"><img src="img/qr.png" alt="QR code for this page"><div><b>Want it on your phone?</b><br>Scan this with your phone's camera.</div></div>
     </div>
     <div class="grid" id="grid" aria-hidden="true"></div>
   </div>
@@ -116,15 +129,23 @@
     </div>
 
     <div class="steps" id="t-android">
-      <p><b>Samsung phone?</b> Get it from the <b>Galaxy Store</b>: search "Heatpaper". <span class="note">(Coming soon.)</span></p>
-      <p>Any other Android phone (Android 8 or newer):</p>
+     <div class="install">
+      <div>
+      <div class="qr desk-only"><img src="img/qr.png" alt="QR code for this page"><div><b>On your laptop right now?</b><br>Point your phone's camera at this code to open this page on your phone.</div></div>
+      <p>Android 8 or newer. Takes about a minute:</p>
       <ol class="how">
-        <li><a class="dl" data-k="android" href="https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk">Download Heatpaper.apk</a> <span class="note size" data-k="android"></span></li>
-        <li>Open the downloaded file. Android asks if your browser may install apps: tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li>
-        <li>Tap <b>Install</b>, then <b>Open</b>.</li>
-        <li>Follow the short setup and tap <b>Set wallpaper</b>. Done: no other settings needed.</li>
+        <li><a class="dl" data-k="android" href="https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk">Download Heatpaper.apk</a> <span class="note size" data-k="android"></span>. Chrome says <i>"File might be harmful"</i>: tap <b>Download anyway</b>.</li>
+        <li>Tap <b>Open</b> when it finishes. The first time, Android asks if Chrome may install apps: tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li>
+        <li>Tap <b>Install</b>, then <b>Open</b>. (If the Install button didn't appear, open the file again: Chrome menu <b>&#8942;</b> &rarr; <b>Downloads</b> &rarr; <b>Heatpaper.apk</b>.)</li>
+        <li>Follow the short setup and tap <b>Set as wallpaper</b>. Done: no other settings needed.</li>
       </ol>
-      <p class="note">Android shows that "allow" step for every app that doesn't come from an app store. It's a one-time switch for your browser, and you can turn it off again after installing. Heatpaper updates itself after that.</p>
+      <p class="note">Chrome and Android show these warnings for every app that doesn't come from an app store, not because something is wrong with Heatpaper. The "allow" switch is only for Chrome; you can turn it off again after installing. Heatpaper updates itself after that.</p>
+      </div>
+      <figure class="video" id="install-video" hidden>
+        <video src="img/install.mp4" poster="img/install.jpg" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption>The whole install, start to finish</figcaption>
+      </figure>
+     </div>
     </div>
 
     <div class="steps" id="t-windows">
@@ -156,7 +177,7 @@
       <div class="card"><h3>Your tasks stay on your device</h3><p>No account, no sign-in, no ads, no tracking. Nothing you type is sent anywhere. <a href="privacy.html">Privacy policy</a></p></div>
       <div class="card"><h3>All the code is public</h3><p>Anyone can read exactly what Heatpaper does on <a href="https://github.com/mallesh-bot/Heatpaper">GitHub</a>, and every download is built from it.</p></div>
       <div class="card"><h3>Few permissions</h3><p>Android: internet (only to check for updates) and installing its own updates. It can't read your photos, contacts, messages or location.</p></div>
-      <div class="card"><h3>Check the file yourself</h3><p>Every release lists a SHA-256 fingerprint; the app checks it before installing an update.<span id="sha"></span></p></div>
+      <div class="card"><h3>Scanned by 60+ antivirus engines</h3><p>See the <a id="vt" href="https://www.virustotal.com/gui/home/search">VirusTotal report</a> for the current Android download. Every release also lists a SHA-256 fingerprint, and the app checks it before installing an update.<span id="sha"></span></p></div>
     </div>
   </section>
 
@@ -195,6 +216,11 @@
     windows: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-Setup.exe', 'Download for Windows'],
     mac: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-macOS.zip', 'Download for Mac'],
   };
+  if (os === 'android' || os === 'iphone') document.body.classList.add('phone');
+  // Show the install video only once it actually loads.
+  const vid = document.querySelector('#install-video video');
+  vid.addEventListener('loadeddata', () => { document.getElementById('install-video').hidden = false; });
+  vid.load();
   const btn = document.getElementById('main-btn');
   if (links[os]) {
     btn.href = links[os][0];
@@ -227,7 +253,11 @@
       const a = s.dataset.k === 'android' ? apk : exe;
       if (a) s.textContent = '(' + mb(a.size) + ', version ' + rel.tag_name.replace(/^v/, '') + ')';
     });
-    if (apk && apk.digest) document.getElementById('sha').innerHTML = '<br>Android: <code>' + apk.digest.replace('sha256:', '') + '</code>';
+    if (apk && apk.digest) {
+      const sum = apk.digest.replace('sha256:', '');
+      document.getElementById('sha').innerHTML = '<br>Android: <code>' + sum + '</code>';
+      document.getElementById('vt').href = 'https://www.virustotal.com/gui/file/' + sum;
+    }
   }).catch(() => {});
 </script>
 </body>
