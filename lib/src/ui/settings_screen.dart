@@ -7,17 +7,19 @@ import '../models.dart';
 import '../platform/desktop.dart';
 import '../platform/updater.dart';
 import '../platform/wallpaper_bridge.dart';
+import '../sync/sync_service.dart';
 import '../links.dart';
 import 'format.dart';
 import 'update_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.store, required this.today, this.updater, this.wallpaper});
+  const SettingsScreen({super.key, required this.store, required this.today, this.updater, this.wallpaper, this.sync});
 
   final AppStore store;
   final DateTime today;
   final Updater? updater;
   final WallpaperBridge? wallpaper;
+  final SyncService? sync;
 
   Future<void> _checkNow(BuildContext context) async {
     final u = updater!;
@@ -50,7 +52,8 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete all tasks?'),
-        content: const Text('This permanently deletes every task and resets your settings on this device. It can\'t be undone.'),
+        content: Text('This permanently deletes every task and resets your settings '
+            '${sync?.signedIn == true ? 'on all your synced devices' : 'on this device'}. It can\'t be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
@@ -130,16 +133,7 @@ class SettingsScreen extends StatelessWidget {
 
                   _DevicesSection(store: store),
 
-                  _Section(title: 'Account', children: [
-                    ListTile(
-                      leading: const Icon(Icons.cloud_sync_outlined),
-                      title: const Text('Sync with Google'),
-                      subtitle: const Text('Coming soon: sign in to keep phone and laptop in sync.'),
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Google sync is coming in the next update.')),
-                      ),
-                    ),
-                  ]),
+                  if (sync != null) _SyncSection(sync: sync!),
 
                   if (updater != null && Updater.isSupported) _AboutSection(updater: updater!, onCheck: () => _checkNow(context)),
 
@@ -224,6 +218,90 @@ class _WindowsSectionState extends State<_WindowsSection> {
         onTap: Desktop.quit,
       ),
     ]);
+  }
+}
+
+class _SyncSection extends StatelessWidget {
+  const _SyncSection({required this.sync});
+
+  final SyncService sync;
+
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inSeconds < 60) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+    if (d.inHours < 24) return '${d.inHours} h ago';
+    return '${d.inDays} days ago';
+  }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Stop syncing?'),
+        content: const Text('Your tasks stay on this device and in your Google Drive. Changes just stop syncing until you sign in again.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (ok == true) await sync.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: sync,
+      builder: (context, _) {
+        if (!sync.signedIn) {
+          final busy = sync.state == SyncState.signingIn;
+          return _Section(title: 'Sync', children: [
+            ListTile(
+              leading: const Icon(Icons.cloud_sync_outlined),
+              title: const Text('Keep your phone and laptop in sync'),
+              subtitle: Text(sync.error ??
+                  'Sign in with the same Google account on each device. Your tasks are kept in a private Heatpaper folder in your own Google Drive.',
+                  style: sync.error == null ? null : TextStyle(color: scheme.error)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: FilledButton.icon(
+                onPressed: busy ? null : sync.signIn,
+                icon: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.login),
+                label: Text(busy ? 'Finish signing in in your browser…' : 'Sign in with Google'),
+              ),
+            ),
+          ]);
+        }
+        final (icon, status, color) = switch (sync.state) {
+          SyncState.syncing => (Icons.sync, 'Syncing…', null),
+          SyncState.offline => (Icons.cloud_off_outlined, 'Offline. Will sync when you\'re back online.', scheme.onSurfaceVariant),
+          SyncState.error => (Icons.error_outline, sync.error ?? 'Sync failed. Will try again soon.', scheme.error),
+          _ => (Icons.cloud_done_outlined, sync.lastSynced == null ? 'Synced' : 'Synced ${_ago(sync.lastSynced!)}', null),
+        };
+        return _Section(title: 'Sync', children: [
+          ListTile(
+            leading: Icon(icon, color: color),
+            title: Text(sync.email ?? 'Signed in'),
+            subtitle: Text(status, style: color == null ? null : TextStyle(color: color)),
+            trailing: IconButton(
+              tooltip: 'Sync now',
+              icon: const Icon(Icons.refresh),
+              onPressed: sync.state == SyncState.syncing ? null : sync.syncNow,
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Sign out'),
+            onTap: () => _confirmSignOut(context),
+          ),
+        ]);
+      },
+    );
   }
 }
 

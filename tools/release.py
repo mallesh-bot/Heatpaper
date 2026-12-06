@@ -74,12 +74,17 @@ def main():
     pubspec.write_text(text[: m.start()] + f"version: {a.version}+{build}" + text[m.end():], encoding="utf-8")
 
     # Same versionCode for every ABI (no 1000*abi offset), so any APK can update any other.
-    common = ["--release", f"--build-name={a.version}", f"--build-number={build}", "-P", "force-version-code-ignoring-abi=true"]
+    # Google sign-in clients (the desktop one has a secret, so it lives outside the repo next to the signing key).
+    google = Path.home() / ".heatpaper" / "google.json"
+    if not google.exists():
+        sys.exit(f"Missing {google}: the Google sign-in client IDs for sync. Restore it from the key backup.")
+    defines = [f"--dart-define-from-file={google}"]
+    common = ["--release", f"--build-name={a.version}", f"--build-number={build}", "-P", "force-version-code-ignoring-abi=true", *defines]
     try:
         run(FLUTTER, "build", "apk", "--split-per-abi", *common)
         run(FLUTTER, "build", "apk", *common)
         if not a.no_windows:
-            run(FLUTTER, "build", "windows", "--release", f"--build-name={a.version}", f"--build-number={build}")
+            run(FLUTTER, "build", "windows", "--release", f"--build-name={a.version}", f"--build-number={build}", *defines)
     except subprocess.CalledProcessError:
         pubspec.write_text(text, encoding="utf-8")
         raise

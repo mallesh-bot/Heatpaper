@@ -16,16 +16,30 @@ int daysBetween(DateTime a, DateTime b) =>
     DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 class Task {
-  Task({required this.id, required this.title, this.done = false});
+  Task({required this.id, required this.title, this.done = false, this.pos = 0, int? updatedAt})
+      : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
 
   final String id;
   String title;
   bool done;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'done': done};
+  /// Sort key within its day (lower first). A double so a moved task can sit between two others.
+  double pos;
 
-  factory Task.fromJson(Map<String, dynamic> j) =>
-      Task(id: j['id'] as String, title: j['title'] as String, done: j['done'] as bool? ?? false);
+  /// Last change, in ms since epoch. When two devices changed the same task, the later change wins.
+  int updatedAt;
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'done': done, 'pos': pos, 'at': updatedAt};
+
+  factory Task.fromJson(Map<String, dynamic> j) => Task(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        done: j['done'] as bool? ?? false,
+        pos: (j['pos'] as num?)?.toDouble() ?? 0,
+        updatedAt: (j['at'] as num?)?.toInt() ?? 0,
+      );
+
+  Task copy() => Task(id: id, title: title, done: done, pos: pos, updatedAt: updatedAt);
 }
 
 enum HeatmapLayout { months, grid }
