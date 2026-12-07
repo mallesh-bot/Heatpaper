@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -272,13 +273,14 @@ class _SyncSection extends StatelessWidget {
                 icon: busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.login),
-                label: Text(busy ? 'Finish signing in in your browser…' : 'Sign in with Google'),
+                label: Text(busy ? (kIsWeb ? 'Signing in…' : 'Finish signing in in your browser…') : 'Sign in with Google'),
               ),
             ),
           ]);
         }
         final (icon, status, color) = switch (sync.state) {
           SyncState.syncing => (Icons.sync, 'Syncing…', null),
+          SyncState.paused => (Icons.cloud_sync_outlined, sync.error ?? 'Paused. Tap ↻ to sync.', scheme.onSurfaceVariant),
           SyncState.offline => (Icons.cloud_off_outlined, 'Offline. Will sync when you\'re back online.', scheme.onSurfaceVariant),
           SyncState.error => (Icons.error_outline, sync.error ?? 'Sync failed. Will try again soon.', scheme.error),
           _ => (Icons.cloud_done_outlined, sync.lastSynced == null ? 'Synced' : 'Synced ${_ago(sync.lastSynced!)}', null),
@@ -291,7 +293,7 @@ class _SyncSection extends StatelessWidget {
             trailing: IconButton(
               tooltip: 'Sync now',
               icon: const Icon(Icons.refresh),
-              onPressed: sync.state == SyncState.syncing ? null : sync.syncNow,
+              onPressed: sync.state == SyncState.syncing ? null : sync.syncFromTap,
             ),
           ),
           ListTile(

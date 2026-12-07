@@ -14,7 +14,9 @@ import '../platform/wallpaper_bridge.dart';
 import 'format.dart';
 import 'settings_screen.dart' show PaletteChip;
 
-bool get _onPhone => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+bool get _onPhone => kIsWeb
+    ? (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)
+    : (Platform.isAndroid || Platform.isIOS);
 
 /// First-run setup: where you use Heatpaper, how long your goal is, how it looks,
 /// and turning the wallpaper on. Everything can be changed later in Settings.
@@ -58,7 +60,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back from Android's wallpaper preview: was it applied?
-    if (state == AppLifecycleState.resumed && _onPhone) {
+    if (state == AppLifecycleState.resumed && _onPhone && WallpaperBridge.isSupported) {
       widget.wallpaper?.isActive().then((on) {
         if (mounted) setState(() => phoneWallpaperSet = on);
       });
@@ -407,6 +409,21 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
                 : 'Closing the window keeps Heatpaper in the tray (near the clock). Right-click its icon to quit.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
+        ],
+      );
+    }
+    if (kIsWeb) {
+      final iphone = defaultTargetPlatform == TargetPlatform.iOS;
+      Widget step(IconData icon, String text) => ListTile(leading: Icon(icon), title: Text(text));
+      return _pageBody(
+        title: 'Almost done',
+        subtitle: iphone
+            ? "iPhones don't let apps change the wallpaper, so Heatpaper makes you the image instead."
+            : 'Heatpaper in your browser makes your wallpaper as an image.',
+        children: [
+          if (iphone) step(Icons.ios_share, 'Add Heatpaper to your Home Screen: tap Share, then "Add to Home Screen".'),
+          step(Icons.wallpaper, 'Heatmap tab → Save image, then set it as your wallpaper from Photos.'),
+          step(Icons.cloud_sync_outlined, 'Using Heatpaper on a laptop or Android too? Settings → Sign in with Google keeps them all in sync.'),
         ],
       );
     }

@@ -9,7 +9,7 @@ import '../data/store.dart';
 import 'drive.dart';
 import 'google_auth.dart';
 
-enum SyncState { signedOut, signingIn, syncing, synced, offline, error }
+enum SyncState { signedOut, signingIn, syncing, synced, offline, error, paused }
 
 /// Keeps this device's tasks in step with the copy in the user's Google Drive app folder.
 ///
@@ -109,6 +109,21 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _set(SyncState.signedOut);
   }
 
+  /// From a "Sync now" tap: on the web this may first show Google's quick popup to renew access.
+  Future<void> syncFromTap() async {
+    if (state == SyncState.paused) {
+      try {
+        await auth.reconnect();
+      } on SignInCancelled {
+        return;
+      } catch (e) {
+        _set(SyncState.paused, _friendly(e));
+        return;
+      }
+    }
+    await syncNow();
+  }
+
   Future<void> syncNow() async {
     if (!signedIn) return;
     if (_running) {
@@ -126,6 +141,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_lastSyncedKey, lastSynced!.millisecondsSinceEpoch);
       _set(SyncState.synced);
+    } on ReconnectNeeded {
+      _set(SyncState.paused);
     } on SignedOutException {
       _periodic?.cancel();
       await auth.signOut();

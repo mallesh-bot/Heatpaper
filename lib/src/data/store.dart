@@ -44,7 +44,7 @@ class AppStore extends ChangeNotifier {
 
   /// Unique across devices, even when called many times within one clock tick.
   String _newId() =>
-      '${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}_${_rand.nextInt(1 << 32).toRadixString(36)}';
+      '${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}_${_rand.nextInt(0x7fffffff).toRadixString(36)}';
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 

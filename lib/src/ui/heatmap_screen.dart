@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../heatmap/logic.dart';
 import '../heatmap/painter.dart';
 import '../heatmap/palette.dart';
+import '../platform/save_image/save_image.dart';
 import '../platform/wallpaper_bridge.dart';
 
 class HeatmapScreen extends StatefulWidget {
@@ -44,6 +46,69 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
     if (w == null || !WallpaperBridge.isSupported) return;
     final on = await w.isActive();
     if (mounted) setState(() => wallpaperOn = on);
+  }
+
+  bool _saving = false;
+
+  /// Web (iPhone): no app can set the wallpaper there, so make an image of today's heatmap,
+  /// sized for this screen, and hand it to the share sheet ("Save Image" → Photos).
+  Future<void> _saveImage() async {
+    setState(() => _saving = true);
+    try {
+      final mq = MediaQuery.of(context);
+      final dpr = mq.devicePixelRatio;
+      final portrait = mq.size.width < 700;
+      final size = portrait ? Size(mq.size.width * dpr, mq.size.height * dpr) : const Size(2560, 1440);
+      final st = widget.store.settings;
+      final painter = HeatmapPainter(
+        settings: st,
+        palette: paletteById(st.paletteId),
+        today: widget.today,
+        progressOf: widget.store.progressOf,
+        layout: st.layout,
+        revision: widget.store.revision,
+      );
+      final png = await renderWallpaperPng(painter, size);
+      await savePng(png, 'heatpaper-${widget.today.year}-${widget.today.month}-${widget.today.day}.png');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _saveImageCard(ColorScheme scheme) {
+    final iphone = defaultTargetPlatform == TargetPlatform.iOS;
+    return Card(
+      elevation: 0,
+      color: scheme.primaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.wallpaper, color: scheme.onPrimaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('Use it as your wallpaper',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(color: scheme.onPrimaryContainer)),
+            ),
+            FilledButton.icon(
+              onPressed: _saving ? null : _saveImage,
+              icon: _saving
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.download),
+              label: const Text('Save image'),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            iphone
+                ? 'Tap Save image, then "Save Image". In Photos, open it, tap Share → Use as Wallpaper. Save a fresh one whenever you like.'
+                : 'Saves a picture of your heatmap sized for this screen. Set it as your wallpaper from your photos or downloads.',
+            style: TextStyle(color: scheme.onPrimaryContainer),
+          ),
+        ]),
+      ),
+    );
   }
 
   Widget _wallpaperCard(ColorScheme scheme) {
@@ -170,6 +235,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
                 Text('This is exactly what your wallpaper shows.', style: TextStyle(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 20),
                 if (wallpaperOn != null) ...[_wallpaperCard(scheme), const SizedBox(height: 20)],
+                if (kIsWeb) ...[_saveImageCard(scheme), const SizedBox(height: 20)],
                 content,
               ]),
             );

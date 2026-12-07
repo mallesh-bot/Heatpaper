@@ -9,7 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'token_file.dart';
+import 'token_file.dart' if (dart.library.js_interop) 'token_file_stub.dart';
 
 /// Heatpaper only asks for its own hidden folder in the user's Google Drive.
 const driveScope = 'https://www.googleapis.com/auth/drive.appdata';
@@ -23,7 +23,7 @@ class GoogleConfig {
   static const webId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 
   static bool get available {
-    if (kIsWeb) return false;
+    if (kIsWeb) return webId.isNotEmpty;
     if (Platform.isWindows) return desktopId.isNotEmpty && desktopSecret.isNotEmpty;
     if (Platform.isAndroid) return webId.isNotEmpty;
     return false;
@@ -41,9 +41,18 @@ class SignedOutException implements Exception {
   const SignedOutException();
 }
 
+/// Web only: Google gives the web app short-lived access (about an hour) and renewing it
+/// needs a tap, so sync pauses until the user taps "Sync now".
+class ReconnectNeeded implements Exception {
+  const ReconnectNeeded();
+}
+
 abstract class GoogleAuth {
+  GoogleAuth();
+
   static GoogleAuth? create() {
     if (!GoogleConfig.available) return null;
+    if (kIsWeb) return WebGoogleAuth();
     if (Platform.isWindows) return DesktopGoogleAuth();
     if (Platform.isAndroid) return AndroidGoogleAuth();
     return null;
@@ -64,6 +73,9 @@ abstract class GoogleAuth {
   /// Call when Google rejected a token (it may have been revoked early).
   Future<void> tokenRejected(String token);
 
+  /// Gets fresh access, showing Google's popup if needed. Only call from a tap.
+  Future<void> reconnect() => accessToken();
+
   Future<void> signOut();
 }
 
@@ -73,7 +85,7 @@ const _emailKey = 'google_email';
 
 /// Google's "installed app" flow: open the browser, catch the answer on a loopback port,
 /// keep the refresh token in Windows' protected storage.
-class DesktopGoogleAuth implements GoogleAuth {
+class DesktopGoogleAuth extends GoogleAuth {
   final _secure = TokenFile.standard();
 
   String? _email;
@@ -239,7 +251,7 @@ font:18px system-ui,sans-serif;text-align:center}p{color:#9aa6bf;font-size:15px}
 
 /// Android's own Google account picker (Credential Manager), then a one-time
 /// "allow Heatpaper to use its Drive app folder" prompt.
-class AndroidGoogleAuth implements GoogleAuth {
+class AndroidGoogleAuth extends GoogleAuth {
   final _gs = GoogleSignIn.instance;
   bool _initialized = false;
   GoogleSignInAccount? _account;
@@ -308,6 +320,89 @@ class AndroidGoogleAuth implements GoogleAuth {
     try {
       await _init();
       await _gs.disconnect();
+    } catch (_) {}
+  }
+}
+
+// ---------------------------------------------------------------- Web (iPhone and any browser)
+
+/// Google Identity Services in the browser. There is no refresh token on the web: access lasts
+/// about an hour, and getting more needs a tap (a quick popup that closes itself once you've
+/// agreed before).
+class WebGoogleAuth extends GoogleAuth {
+  final _gs = GoogleSignIn.instance;
+  bool _initialized = false;
+  String? _email;
+  static const _scopes = [driveScope, 'email'];
+
+  @override
+  String? get email => _email;
+
+  Future<void> _init() async {
+    if (_initialized) return;
+    await _gs.initialize(clientId: GoogleConfig.webId);
+    _initialized = true;
+  }
+
+  @override
+  Future<void> restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    _email = prefs.getString(_emailKey);
+    await _init();
+  }
+
+  Future<String> _popup() async {
+    await _init();
+    try {
+      final authz = await _gs.authorizationClient.authorizeScopes(_scopes);
+      return authz.accessToken;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted ||
+          '${e.details}'.contains('popup_closed')) {
+        throw const SignInCancelled();
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> signIn() async {
+    final token = await _popup();
+    final res = await http.get(Uri.parse('https://www.googleapis.com/oauth2/v3/userinfo'),
+        headers: {'Authorization': 'Bearer $token'});
+    _email = res.statusCode == 200 ? (jsonDecode(res.body) as Map<String, dynamic>)['email'] as String? : null;
+    _email ??= 'Google account';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_emailKey, _email!);
+  }
+
+  @override
+  Future<void> reconnect() => _popup();
+
+  @override
+  Future<String> accessToken() async {
+    if (_email == null) throw const SignedOutException();
+    await _init();
+    final authz = await _gs.authorizationClient.authorizationForScopes(_scopes);
+    if (authz == null) throw const ReconnectNeeded();
+    return authz.accessToken;
+  }
+
+  @override
+  Future<void> tokenRejected(String token) async {
+    await _init();
+    await _gs.authorizationClient.clearAuthorizationToken(accessToken: token);
+  }
+
+  @override
+  Future<void> signOut() async {
+    _email = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_emailKey);
+    try {
+      await _init();
+      await _gs.signOut();
     } catch (_) {}
   }
 }
