@@ -357,12 +357,16 @@ class WebGoogleAuth extends GoogleAuth {
       final authz = await _gs.authorizationClient.authorizeScopes(_scopes);
       return authz.accessToken;
     } on GoogleSignInException catch (e) {
+      final what = '${e.description} ${e.details}';
       if (e.code == GoogleSignInExceptionCode.canceled ||
           e.code == GoogleSignInExceptionCode.interrupted ||
-          '${e.details}'.contains('popup_closed')) {
+          what.contains('popup_closed')) {
         throw const SignInCancelled();
       }
-      rethrow;
+      if (e.code == GoogleSignInExceptionCode.uiUnavailable || what.contains('popup')) {
+        throw Exception("Your browser blocked Google's sign-in window. Allow pop-ups for this page, then try again.");
+      }
+      throw Exception('Google sign-in failed. Please try again.');
     }
   }
 

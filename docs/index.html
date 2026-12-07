@@ -96,7 +96,7 @@
       <h1>Your to-do list, painted on your wallpaper.</h1>
       <p class="lead">Add the few tasks that matter each day. Tick them off and today's square fills in. Every time you unlock your phone or look at your desktop, you see how your year is going.</p>
       <a id="main-btn" class="btn" href="#download"><svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5z"/></svg><span>Download Heatpaper</span></a>
-      <div id="main-sub" class="sub">Free, no account, no ads. Open source.</div>
+      <div id="main-sub" class="sub">Free, no ads. Open source. Works on Android, iPhone, Windows and Mac.</div>
       <div class="others" id="others"></div>
       <div class="qr desk-only"><img src="img/qr.png" alt="QR code for this page"><div><b>Want it on your phone?</b><br>Scan this with your phone's camera.</div></div>
     </div>
@@ -109,6 +109,7 @@
       <div class="card"><div class="num">1</div><h3>Install it</h3><p>On your phone, your laptop, or both. It takes about a minute.</p></div>
       <div class="card"><div class="num">2</div><h3>Add today's tasks</h3><p>Just the 3 to 5 that matter. Unfinished ones can roll over to tomorrow.</p></div>
       <div class="card"><div class="num">3</div><h3>Tick them off</h3><p>The more you finish, the brighter today's square. Your wallpaper updates on its own.</p></div>
+      <div class="card"><div class="num">4</div><h3>Same list everywhere</h3><p>Optional: sign in with Google on each device and your phone, laptop and iPhone stay in sync.</p></div>
     </div>
   </section>
 
@@ -170,16 +171,22 @@
     </div>
 
     <div class="steps" id="t-iphone">
-      <p>Not yet. Apple doesn't let apps change the wallpaper, so the iPhone version will work differently (a home-screen widget or a Shortcut). It's on the way.</p>
+      <ol class="how">
+        <li>On your iPhone, open <a href="app/"><b>heatpaper.pages.dev/app</b></a> in <b>Safari</b>.</li>
+        <li>Tap the <b>Share</b> button, then <b>Add to Home Screen</b>. Heatpaper now opens like an app, full screen, with its own icon.</li>
+        <li>Add your tasks. When you want your wallpaper: <b>Heatmap</b> tab &rarr; <b>Save image</b> &rarr; <b>Save Image</b>. In Photos, open it and tap <b>Share</b> &rarr; <b>Use as Wallpaper</b>.</li>
+        <li>Also use Heatpaper on a laptop or Android? <b>Settings</b> &rarr; <b>Sign in with Google</b> on each, with the same account, and your tasks stay in sync.</li>
+      </ol>
+      <p class="note">Apple doesn't let any app change the wallpaper by itself, so on iPhone you save a fresh image whenever you like. Nothing to install from the App Store, and it works on iPad and in any browser too.</p>
     </div>
   </section>
 
   <section id="safe">
     <h2>Is it safe?</h2>
     <div class="cards">
-      <div class="card"><h3>Your tasks stay on your device</h3><p>No account, no sign-in, no ads, no tracking. Nothing you type is sent anywhere. <a href="privacy.html">Privacy policy</a></p></div>
+      <div class="card"><h3>Your tasks stay yours</h3><p>No ads, no tracking, no Heatpaper account. Your tasks never reach us: they stay on your device and, if you turn on sync, in a private folder in your own Google Drive. <a href="privacy.html">Privacy policy</a></p></div>
       <div class="card"><h3>All the code is public</h3><p>Anyone can read exactly what Heatpaper does on <a href="https://github.com/mallesh-bot/Heatpaper">GitHub</a>, and every download is built from it.</p></div>
-      <div class="card"><h3>Few permissions</h3><p>Android: internet (only to check for updates) and installing its own updates. It can't read your photos, contacts, messages or location.</p></div>
+      <div class="card"><h3>Few permissions</h3><p>Android: internet (for updates and optional Google sync) and installing its own updates. It can't read your photos, contacts, messages or location.</p></div>
       <div class="card"><h3>Scanned by 60+ antivirus engines</h3><p>See the <a id="vt" href="https://www.virustotal.com/gui/home/search">VirusTotal report</a> for the current Android download. Every release also lists a SHA-256 fingerprint, and the app checks it before installing an update.<span id="sha"></span></p></div>
     </div>
   </section>
@@ -219,6 +226,7 @@
     android: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper.apk', 'Download for Android'],
     windows: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-Setup.exe', 'Download for Windows'],
     mac: ['https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-macOS.zip', 'Download for Mac'],
+    iphone: ['app/', 'Open Heatpaper for iPhone'],
   };
   if (os === 'android' || os === 'iphone') document.body.classList.add('phone');
   // Show the install video only once it actually loads.
@@ -229,11 +237,10 @@
   if (links[os]) {
     btn.href = links[os][0];
     btn.querySelector('span').textContent = links[os][1];
-    btn.addEventListener('click', () => { show(os); setTimeout(() => location.hash = 'download', 300); });
-  } else {
-    btn.querySelector('span').textContent = 'iPhone: coming soon';
+    if (os !== 'iphone') btn.addEventListener('click', () => { show(os); setTimeout(() => location.hash = 'download', 300); });
   }
-  const names = { android: 'Android', windows: 'Windows', mac: 'Mac' };
+  if (os === 'iphone') document.getElementById('main-sub').textContent = 'Free, no ads. Then tap Share → Add to Home Screen.';
+  const names = { android: 'Android', iphone: 'iPhone', windows: 'Windows', mac: 'Mac' };
   document.getElementById('others').innerHTML = 'Also for: ' + Object.keys(names).filter(k => k !== os)
     .map(k => `<a href="#download" data-t="${k}">${names[k]}</a>`).join('');
   document.querySelectorAll('#others a').forEach(a => a.addEventListener('click', () => show(a.dataset.t)));

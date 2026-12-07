@@ -114,6 +114,15 @@ def main():
     run(FLUTTER, "build", "apk", *common, "-P", "store=galaxy", "--dart-define=STORE=galaxy")
     shutil.copy2(apk_dir / "app-release.apk", store_dir / f"Heatpaper-{a.version}-galaxy.apk")
 
+    # Web version (iPhone and any browser), served by Cloudflare Pages from docs/app.
+    if not a.local:
+        run(FLUTTER, "build", "web", "--release", "--no-wasm-dry-run", "--base-href", "/app/",
+            f"--build-name={a.version}", f"--build-number={build}", *defines)
+        web_out = ROOT / "docs" / "app"
+        shutil.rmtree(web_out, ignore_errors=True)
+        shutil.copytree(ROOT / "build" / "web", web_out, ignore=shutil.ignore_patterns("*.map", "*.symbols"))
+        subprocess.run(["git", "checkout", "analysis_options.yaml"], cwd=ROOT)  # flutter build web rewrites it
+
     if not a.no_windows:
         run(str(ISCC), "/Q", f"/DAppVersion={a.version}", f"/DOutputDir={out}", str(ROOT / "windows" / "installer" / "heatpaper.iss"))
         setup = out / "Heatpaper-Setup.exe"
@@ -126,7 +135,7 @@ def main():
         print(f"\nLocal release in {out}. Serve it with:  python -m http.server 8000 -d build/release")
         return
 
-    run("git", "add", "pubspec.yaml")
+    run("git", "add", "pubspec.yaml", "docs/app")
     run("git", "commit", "-m", f"Release {a.version}")
     run("git", "tag", tag)
     run("git", "push", "origin", "HEAD", tag)
