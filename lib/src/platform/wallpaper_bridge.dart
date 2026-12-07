@@ -52,8 +52,10 @@ class WallpaperBridge {
   static bool get canTurnOff => _isWindows;
 
   /// The JSON the native wallpaper expects. Public for tests.
-  static Map<String, dynamic> snapshot(AppStore store) {
+  static Map<String, dynamic> snapshot(AppStore store, {DateTime? now}) {
     final s = store.settings;
+    final today = dateOnly(now ?? DateTime.now());
+    final todayProgress = store.progressOf(today);
     final p = paletteById(s.paletteId);
     int argb(Color c) => c.toARGB32();
     final levels = <String, int>{};
@@ -75,6 +77,8 @@ class WallpaperBridge {
         'shades': [for (final c in p.shades) argb(c)],
       },
       'levels': levels,
+      // Today's count for the iPhone widget; it ignores this once the date has passed.
+      'today': {'date': dayKey(today), 'done': todayProgress.done, 'total': todayProgress.total},
     };
   }
 

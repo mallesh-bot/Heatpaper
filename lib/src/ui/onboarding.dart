@@ -422,6 +422,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
             : 'Heatpaper in your browser makes your wallpaper as an image.',
         children: [
           if (iphone) step(Icons.ios_share, 'Add Heatpaper to your Home Screen: tap Share, then "Add to Home Screen".'),
+          if (iphone) step(Icons.widgets_outlined, 'Want it on your Home Screen? Heatmap tab → Set up adds a free widget.'),
           step(Icons.wallpaper, 'Heatmap tab → Save image, then set it as your wallpaper from Photos.'),
           step(Icons.cloud_sync_outlined, 'Using Heatpaper on a laptop or Android too? Settings → Sign in with Google keeps them all in sync.'),
         ],

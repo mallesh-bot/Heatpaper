@@ -238,7 +238,10 @@ class AppStore extends ChangeNotifier {
     }
     _days.clear();
     final onboarded = settings.onboarded;
-    settings = Settings.initial(today)..onboarded = onboarded;
+    final widgetKey = settings.widgetKey; // the iPhone widget keeps working, just empty
+    settings = Settings.initial(today)
+      ..onboarded = onboarded
+      ..widgetKey = widgetKey;
     settingsAt = now;
     _changed();
   }
@@ -268,6 +271,7 @@ class AppStore extends ChangeNotifier {
     'end': dayKey(s.end),
     'palette': s.paletteId,
     'layout': s.layout.name,
+    'widget': s.widgetKey,
   };
 
   /// Everything another device needs, in the same shape [merge] reads.

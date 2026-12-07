@@ -7,6 +7,7 @@ import 'heatmap/palette.dart';
 import 'models.dart';
 import 'platform/updater.dart';
 import 'platform/wallpaper_bridge.dart';
+import 'platform/widget_uploader.dart';
 import 'sync/sync_service.dart';
 import 'ui/heatmap_screen.dart';
 import 'ui/settings_screen.dart';
@@ -17,12 +18,13 @@ import 'ui/update_dialog.dart';
 const appName = 'Heatpaper';
 
 class HeatmapApp extends StatelessWidget {
-  const HeatmapApp({super.key, required this.store, this.wallpaper, this.updater, this.sync});
+  const HeatmapApp({super.key, required this.store, this.wallpaper, this.updater, this.sync, this.phoneWidget});
 
   final AppStore store;
   final WallpaperBridge? wallpaper;
   final Updater? updater;
   final SyncService? sync;
+  final WidgetUploader? phoneWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +43,7 @@ class HeatmapApp extends StatelessWidget {
           theme: theme(Brightness.light),
           darkTheme: theme(Brightness.dark),
           home: store.settings.onboarded
-              ? HomeShell(store: store, wallpaper: wallpaper, updater: updater, sync: sync)
+              ? HomeShell(store: store, wallpaper: wallpaper, updater: updater, sync: sync, phoneWidget: phoneWidget)
               : Onboarding(store: store, today: dateOnly(DateTime.now()), wallpaper: wallpaper),
         );
       },
@@ -76,12 +78,13 @@ class Clock extends ChangeNotifier {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.store, this.wallpaper, this.updater, this.sync});
+  const HomeShell({super.key, required this.store, this.wallpaper, this.updater, this.sync, this.phoneWidget});
 
   final AppStore store;
   final WallpaperBridge? wallpaper;
   final Updater? updater;
   final SyncService? sync;
+  final WidgetUploader? phoneWidget;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -134,8 +137,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       builder: (context, _) {
         final pages = [
           TodayScreen(store: widget.store, today: clock.today),
-          HeatmapScreen(store: widget.store, today: clock.today, wallpaper: widget.wallpaper),
-          SettingsScreen(store: widget.store, today: clock.today, updater: widget.updater, wallpaper: widget.wallpaper, sync: widget.sync),
+          HeatmapScreen(store: widget.store, today: clock.today, wallpaper: widget.wallpaper, phoneWidget: widget.phoneWidget),
+          SettingsScreen(
+            store: widget.store,
+            today: clock.today,
+            updater: widget.updater,
+            wallpaper: widget.wallpaper,
+            sync: widget.sync,
+            phoneWidget: widget.phoneWidget,
+          ),
         ];
         final wide = MediaQuery.sizeOf(context).width >= 720;
         if (wide) {

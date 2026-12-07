@@ -56,6 +56,7 @@ class Settings {
     this.layout = HeatmapLayout.months,
     this.onboarded = false,
     this.devices = DeviceUse.both,
+    this.widgetKey,
   });
 
   DateTime start;
@@ -64,6 +65,10 @@ class Settings {
   HeatmapLayout layout;
   bool onboarded;
   DeviceUse devices;
+
+  /// Private id of the iPhone widget summary (see WidgetUploader), or null when it's off.
+  /// Synced, so every signed-in device keeps the widget up to date.
+  String? widgetKey;
 
   factory Settings.initial(DateTime today) =>
       Settings(start: dateOnly(today), end: addDays(dateOnly(today), 179));
@@ -75,6 +80,7 @@ class Settings {
         'layout': layout.name,
         'onboarded': onboarded,
         'devices': devices.name,
+        'widget': widgetKey,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -85,6 +91,7 @@ class Settings {
         // Saved data from before the setup screen existed belongs to people already using the app.
         onboarded: j['onboarded'] as bool? ?? true,
         devices: DeviceUse.values.firstWhere((d) => d.name == j['devices'], orElse: () => DeviceUse.both),
+        widgetKey: j['widget'] as String?,
       );
 }
 

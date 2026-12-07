@@ -7,13 +7,16 @@ import '../heatmap/painter.dart';
 import '../heatmap/palette.dart';
 import '../platform/save_image/save_image.dart';
 import '../platform/wallpaper_bridge.dart';
+import '../platform/widget_uploader.dart';
+import 'iphone_widget.dart';
 
 class HeatmapScreen extends StatefulWidget {
-  const HeatmapScreen({super.key, required this.store, required this.today, this.wallpaper});
+  const HeatmapScreen({super.key, required this.store, required this.today, this.wallpaper, this.phoneWidget});
 
   final AppStore store;
   final DateTime today;
   final WallpaperBridge? wallpaper;
+  final WidgetUploader? phoneWidget;
 
   @override
   State<HeatmapScreen> createState() => _HeatmapScreenState();
@@ -73,6 +76,35 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// iPhone web app: a Home Screen widget through the free Scriptable app.
+  Widget _phoneWidgetCard(ColorScheme scheme) {
+    final on = widget.phoneWidget!.isOn;
+    final fg = on ? scheme.onSecondaryContainer : scheme.onPrimaryContainer;
+    return Card(
+      elevation: 0,
+      color: on ? scheme.secondaryContainer : scheme.primaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Icon(on ? Icons.check_circle : Icons.widgets_outlined, color: fg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              on ? 'Your widget is on. It updates by itself.' : 'Put your heatmap on your Home Screen as a widget. Free.',
+              style: TextStyle(color: fg),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: () => showIphoneWidgetSetup(context, widget.phoneWidget!),
+            child: Text(on ? 'Help' : 'Set up'),
+          ),
+        ]),
+      ),
+    );
   }
 
   Widget _saveImageCard(ColorScheme scheme) {
@@ -235,6 +267,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
                 Text('This is exactly what your wallpaper shows.', style: TextStyle(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 20),
                 if (wallpaperOn != null) ...[_wallpaperCard(scheme), const SizedBox(height: 20)],
+                if (isIphoneWeb && widget.phoneWidget != null) ...[_phoneWidgetCard(scheme), const SizedBox(height: 20)],
                 if (kIsWeb) ...[_saveImageCard(scheme), const SizedBox(height: 20)],
                 content,
               ]),

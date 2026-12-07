@@ -67,13 +67,14 @@ void main() {
     store.addTask(d, 'a');
     store.addTask(d, 'b');
     store.toggle(d, store.tasksFor(d).first.id);
-    final j = WallpaperBridge.snapshot(store);
+    final j = WallpaperBridge.snapshot(store, now: DateTime(2026, 12, 3, 15));
     expect(j['start'], '2026-12-01');
     expect(j['end'], '2026-12-31');
     expect(j['layout'], 'grid');
     expect(j['levels'], {'2026-12-03': 2});
     expect((j['colors'] as Map)['bg'], 0xFF334155);
     expect(((j['colors'] as Map)['shades'] as List).length, 4);
+    expect(j['today'], {'date': '2026-12-03', 'done': 1, 'total': 2});
   });
 
   test('carry over unfinished tasks', () {

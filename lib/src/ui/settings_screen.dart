@@ -8,19 +8,30 @@ import '../models.dart';
 import '../platform/desktop.dart';
 import '../platform/updater.dart';
 import '../platform/wallpaper_bridge.dart';
+import '../platform/widget_uploader.dart';
 import '../sync/sync_service.dart';
 import '../links.dart';
 import 'format.dart';
+import 'iphone_widget.dart';
 import 'update_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.store, required this.today, this.updater, this.wallpaper, this.sync});
+  const SettingsScreen({
+    super.key,
+    required this.store,
+    required this.today,
+    this.updater,
+    this.wallpaper,
+    this.sync,
+    this.phoneWidget,
+  });
 
   final AppStore store;
   final DateTime today;
   final Updater? updater;
   final WallpaperBridge? wallpaper;
   final SyncService? sync;
+  final WidgetUploader? phoneWidget;
 
   Future<void> _checkNow(BuildContext context) async {
     final u = updater!;
@@ -135,6 +146,9 @@ class SettingsScreen extends StatelessWidget {
                   _DevicesSection(store: store),
 
                   if (sync != null) _SyncSection(sync: sync!),
+
+                  if (phoneWidget != null)
+                    IphoneWidgetSection(uploader: phoneWidget!, card: (t, c) => _Section(title: t, children: c)),
 
                   if (updater != null && Updater.isSupported) _AboutSection(updater: updater!, onCheck: () => _checkNow(context)),
 
