@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Laptop-only switches, handled by windows/runner/desktop_integration.cpp
 /// and macos/Runner/MainFlutterWindow.swift (DesktopIntegration).
@@ -15,7 +16,23 @@ class Desktop {
   /// Starts hidden in the tray / menu bar when you sign in.
   static Future<bool> startAtLogin() => _bool('getStartAtLogin');
 
-  static Future<bool> setStartAtLogin(bool on) => _bool('setStartAtLogin', {'on': on});
+  static const _startPref = 'start_at_login';
+
+  /// Turns starting at sign-in on or off, and remembers the choice.
+  static Future<bool> setStartAtLogin(bool on) async {
+    final ok = await _bool('setStartAtLogin', {'on': on});
+    if (isDesktop) await (await SharedPreferences.getInstance()).setBool(_startPref, on);
+    return ok;
+  }
+
+  /// Uninstalling removes the startup entry but keeps your tasks and settings, so a reinstall
+  /// skips setup and would never start with Windows again. Put the entry back if the remembered
+  /// choice (or, from before it was remembered, setup's default: on) says so.
+  static Future<void> restoreStartAtLogin({required bool onboarded}) async {
+    if (!isDesktop || !onboarded) return;
+    final want = (await SharedPreferences.getInstance()).getBool(_startPref) ?? true;
+    if (want && !await startAtLogin()) await _bool('setStartAtLogin', {'on': true});
+  }
 
   static Future<bool> _bool(String method, [Map<String, Object?>? args]) async {
     if (!isDesktop) return false;
