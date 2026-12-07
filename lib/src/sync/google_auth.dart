@@ -21,11 +21,14 @@ class GoogleConfig {
   static const desktopId = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID');
   static const desktopSecret = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_SECRET');
   static const webId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  // iPhone also needs its reversed form as a URL scheme in ios/Runner/Info.plist.
+  static const iosId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
   static bool get available {
     if (kIsWeb) return webId.isNotEmpty;
     if (Platform.isWindows) return desktopId.isNotEmpty && desktopSecret.isNotEmpty;
     if (Platform.isAndroid) return webId.isNotEmpty;
+    if (Platform.isIOS) return iosId.isNotEmpty && webId.isNotEmpty;
     return false;
   }
 }
@@ -54,7 +57,7 @@ abstract class GoogleAuth {
     if (!GoogleConfig.available) return null;
     if (kIsWeb) return WebGoogleAuth();
     if (Platform.isWindows) return DesktopGoogleAuth();
-    if (Platform.isAndroid) return AndroidGoogleAuth();
+    if (Platform.isAndroid || Platform.isIOS) return PhoneGoogleAuth();
     return null;
   }
 
@@ -247,11 +250,11 @@ font:18px system-ui,sans-serif;text-align:center}p{color:#9aa6bf;font-size:15px}
   }
 }
 
-// ---------------------------------------------------------------- Android
+// ---------------------------------------------------------------- Android and iPhone
 
-/// Android's own Google account picker (Credential Manager), then a one-time
-/// "allow Heatpaper to use its Drive app folder" prompt.
-class AndroidGoogleAuth extends GoogleAuth {
+/// The phone's own Google sign-in (Credential Manager on Android, Google's sheet on
+/// iPhone), then a one-time "allow Heatpaper to use its Drive app folder" prompt.
+class PhoneGoogleAuth extends GoogleAuth {
   final _gs = GoogleSignIn.instance;
   bool _initialized = false;
   GoogleSignInAccount? _account;
@@ -262,7 +265,10 @@ class AndroidGoogleAuth extends GoogleAuth {
 
   Future<void> _init() async {
     if (_initialized) return;
-    await _gs.initialize(serverClientId: GoogleConfig.webId);
+    await _gs.initialize(
+      clientId: Platform.isIOS ? GoogleConfig.iosId : null,
+      serverClientId: GoogleConfig.webId,
+    );
     _initialized = true;
   }
 

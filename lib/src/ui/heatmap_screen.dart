@@ -7,6 +7,7 @@ import '../heatmap/painter.dart';
 import '../heatmap/palette.dart';
 import '../platform/save_image/save_image.dart';
 import '../platform/wallpaper_bridge.dart';
+import 'widget_help.dart';
 
 class HeatmapScreen extends StatefulWidget {
   const HeatmapScreen({super.key, required this.store, required this.today, this.wallpaper});
@@ -106,6 +107,36 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
                 : 'Saves a picture of your heatmap sized for this screen. Set it as your wallpaper from your photos or downloads.',
             style: TextStyle(color: scheme.onPrimaryContainer),
           ),
+        ]),
+      ),
+    );
+  }
+
+  /// iPhone: apps can't set the wallpaper there, so the heatmap lives in a widget.
+  Widget _widgetCard(ColorScheme scheme) {
+    final on = wallpaperOn == true;
+    final fg = on ? scheme.onSecondaryContainer : scheme.onPrimaryContainer;
+    return Card(
+      elevation: 0,
+      color: on ? scheme.secondaryContainer : scheme.primaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Icon(on ? Icons.check_circle : Icons.widgets_outlined, color: fg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              on
+                  ? 'Your widget is live. It updates as you tick tasks.'
+                  : 'Add the Heatpaper widget to your Home Screen or Lock Screen. It updates by itself.',
+              style: TextStyle(color: fg),
+            ),
+          ),
+          const SizedBox(width: 8),
+          on
+              ? TextButton(onPressed: () => showWidgetHelp(context), child: const Text('How'))
+              : FilledButton(onPressed: () => showWidgetHelp(context), child: const Text('Show me')),
         ]),
       ),
     );
@@ -234,7 +265,10 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
                 const SizedBox(height: 4),
                 Text('This is exactly what your wallpaper shows.', style: TextStyle(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 20),
-                if (wallpaperOn != null) ...[_wallpaperCard(scheme), const SizedBox(height: 20)],
+                if (WallpaperBridge.usesWidget)
+                  ...[_widgetCard(scheme), const SizedBox(height: 20)]
+                else if (wallpaperOn != null)
+                  ...[_wallpaperCard(scheme), const SizedBox(height: 20)],
                 if (kIsWeb) ...[_saveImageCard(scheme), const SizedBox(height: 20)],
                 content,
               ]),

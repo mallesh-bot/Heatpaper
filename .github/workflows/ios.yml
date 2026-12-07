@@ -1,0 +1,52 @@
+name: iPhone build
+
+# Checks the iPhone app and its Home/Lock Screen widget on GitHub's macOS machines.
+# Until there is an Apple developer account it can't sign the app, so it builds unsigned,
+# checks the widget is inside the app, and saves pictures of every widget size
+# (download "widget-previews" from the run's page).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, iphone-widget]
+    paths:
+      - "ios/**"
+      - "lib/**"
+      - "pubspec.yaml"
+      - "tools/ios_widget_preview.swift"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw the widget in every size
+        run: |
+          swiftc -parse-as-library \
+            ios/HeatpaperWidget/HeatmapSnapshot.swift \
+            ios/HeatpaperWidget/HeatmapViews.swift \
+            tools/ios_widget_preview.swift -o widget-preview
+          ./widget-preview widget-previews
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widget-previews
+          path: widget-previews
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter test test/logic_test.dart test/sync_merge_test.dart
+      - run: flutter build ios --release --no-codesign
+
+      - name: Check the widget is inside the app
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP/PlugIns/HeatpaperWidgetExtension.appex"
+          plutil -p "$APP/Info.plist" | grep -E '"CFBundle(Identifier|DisplayName|ShortVersionString|Version)"'
+          plutil -p "$APP/PlugIns/HeatpaperWidgetExtension.appex/Info.plist" | grep -E '"(CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|NSExtensionPointIdentifier)"'

@@ -1,6 +1,7 @@
 """Draws the Heatpaper icon (a 3x3 heatmap) and writes Android, Windows and tray sizes.
    python tools/make_icons.py
 """
+import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -48,6 +49,17 @@ def main():
         inner = round(px * 0.8)
         canvas.alpha_composite(draw(inner), ((px - inner) // 2, (px - inner) // 2))
         canvas.save(mac / f"app_icon_{px}.png")
+    # iPhone: one full-bleed 1024 icon without transparency (App Store rule); iOS adds the
+    # rounded corners and makes the smaller sizes itself.
+    ios = ROOT / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
+    for old in ios.glob("*.png"):
+        old.unlink()
+    draw(1024, full_bleed=True).convert("RGB").save(ios / "Icon-App-1024x1024@1x.png")
+    contents = {
+        "images": [{"filename": "Icon-App-1024x1024@1x.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
+        "info": {"author": "xcode", "version": 1},
+    }
+    (ios / "Contents.json").write_text(json.dumps(contents, indent=2) + chr(10), newline=chr(10))
     print("icons written")
 
 

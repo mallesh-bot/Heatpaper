@@ -13,6 +13,7 @@ import '../platform/desktop.dart';
 import '../platform/wallpaper_bridge.dart';
 import 'format.dart';
 import 'settings_screen.dart' show PaletteChip;
+import 'widget_help.dart';
 
 bool get _onPhone => kIsWeb
     ? (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)
@@ -424,6 +425,23 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
           if (iphone) step(Icons.ios_share, 'Add Heatpaper to your Home Screen: tap Share, then "Add to Home Screen".'),
           step(Icons.wallpaper, 'Heatmap tab → Save image, then set it as your wallpaper from Photos.'),
           step(Icons.cloud_sync_outlined, 'Using Heatpaper on a laptop or Android too? Settings → Sign in with Google keeps them all in sync.'),
+        ],
+      );
+    }
+    if (WallpaperBridge.usesWidget) {
+      return _pageBody(
+        title: 'Add the widget',
+        subtitle: "iPhones don't let apps change the wallpaper, so your heatmap lives in a widget. "
+            'It updates as you tick tasks.',
+        children: [
+          if (phoneWallpaperSet)
+            Center(child: Chip(avatar: Icon(Icons.check_circle, color: scheme.primary), label: const Text('Widget added'))),
+          const WidgetSteps(),
+          const SizedBox(height: 8),
+          Text(
+            'You can do this later too. The Heatmap tab shows these steps again.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
         ],
       );
     }

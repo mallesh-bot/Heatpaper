@@ -16,6 +16,8 @@ import '../models.dart';
 ///
 /// Android: writes a small snapshot that the native live wallpaper
 /// (HeatmapWallpaperService.kt) reads and redraws from.
+/// iPhone: no app may change the wallpaper, so the same snapshot goes to the Home and
+/// Lock Screen widget (ios/HeatpaperWidget), which redraws itself at midnight.
 /// Windows: draws a PNG at the screen's resolution and sets it as the desktop
 /// wallpaper whenever tasks change and at midnight (desktop_integration.cpp).
 class WallpaperBridge {
@@ -46,14 +48,20 @@ class WallpaperBridge {
   DateTime? _lastDay;
 
   static bool get _isWindows => !kIsWeb && (Platform.isWindows || Platform.isMacOS); // laptop wallpaper
-  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isWindows || Platform.isMacOS);
+  static bool get isSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows || Platform.isMacOS);
+
+  /// iPhone: the heatmap lives in a widget instead of the wallpaper.
+  static bool get usesWidget => !kIsWeb && Platform.isIOS;
 
   /// Windows can switch the heatmap off again (restores the previous wallpaper).
   static bool get canTurnOff => _isWindows;
 
   /// The JSON the native wallpaper expects. Public for tests.
-  static Map<String, dynamic> snapshot(AppStore store) {
+  static Map<String, dynamic> snapshot(AppStore store, {DateTime? now}) {
     final s = store.settings;
+    final today = dateOnly(now ?? DateTime.now());
+    final todayProgress = store.progressOf(today);
     final p = paletteById(s.paletteId);
     int argb(Color c) => c.toARGB32();
     final levels = <String, int>{};
@@ -75,6 +83,8 @@ class WallpaperBridge {
         'shades': [for (final c in p.shades) argb(c)],
       },
       'levels': levels,
+      // Today's count for the iPhone widget; it ignores this once the date has passed.
+      'today': {'date': dayKey(today), 'done': todayProgress.done, 'total': todayProgress.total},
     };
   }
 
@@ -289,8 +299,19 @@ class WallpaperBridge {
   }
 
   Future<void> _write() async {
+    final json = jsonEncode(snapshot(store));
+    if (usesWidget) {
+      try {
+        await _channel.invokeMethod('setSnapshot', {'json': json}); // AppDelegate.swift
+      } on PlatformException catch (e) {
+        debugPrint('widget update failed: $e');
+      } on MissingPluginException {
+        // running in a test or an old build without the widget bridge
+      }
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(snapshotKey, jsonEncode(snapshot(store)));
+    await prefs.setString(snapshotKey, json);
   }
 
   Future<bool> isActive() async {
@@ -304,16 +325,19 @@ class WallpaperBridge {
       }
     }
     try {
-      return await _channel.invokeMethod<bool>('isActive') ?? false;
+      return await _channel.invokeMethod<bool>('isActive') ?? false; // iPhone: is a widget added?
     } on PlatformException {
+      return false;
+    } on MissingPluginException {
       return false;
     }
   }
 
   /// Android: opens the system wallpaper preview with the heatmap preselected.
   /// Windows: turns the heatmap wallpaper on.
+  /// iPhone: nothing to open (widgets are added from the Home Screen), so false.
   Future<bool> open() async {
-    if (!isSupported) return false;
+    if (!isSupported || usesWidget) return false;
     if (_isWindows) {
       await _setWindowsOn(true);
       return true;
