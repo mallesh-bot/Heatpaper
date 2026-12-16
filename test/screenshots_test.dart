@@ -33,6 +33,9 @@ AppStore _sample(DateTime today) {
   }
   store.toggle(today, store.tasksFor(today)[0].id);
   store.toggle(today, store.tasksFor(today)[2].id);
+  store.saveNote(text: 'Internship prep\nUpdate resume, practise system design', remindAt: DateTime(today.year, today.month, today.day + 2, 18));
+  store.saveNote(text: 'Groceries\nmilk, eggs, bread, coffee');
+  store.saveNote(text: 'Book ideas\nAtomic Habits, Deep Work');
   return store;
 }
 
@@ -46,7 +49,7 @@ void main() {
   });
 
   for (final (name, size) in [('phone', Size(412, 915)), ('desktop', Size(1280, 800))]) {
-    for (final (tab, label) in [(0, 'today'), (1, 'heatmap'), (2, 'settings')]) {
+    for (final (tab, label) in [(0, 'today'), (1, 'notes'), (2, 'heatmap'), (3, 'settings')]) {
       testWidgets('$name $label', (tester) async {
         tester.view.physicalSize = size * 2;
         tester.view.devicePixelRatio = 2;
@@ -55,7 +58,7 @@ void main() {
         await tester.pumpWidget(HeatmapApp(store: _sample(today)));
         await tester.pumpAndSettle();
         if (tab > 0) {
-          await tester.tap(find.text(['Today', 'Heatmap', 'Settings'][tab]).last);
+          await tester.tap(find.text(['Today', 'Notes', 'Heatmap', 'Settings'][tab]).last);
           await tester.pumpAndSettle();
         }
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('../screenshots/${name}_$label.png'));

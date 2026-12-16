@@ -3,4 +3,10 @@
     <string name="app_name">Heatpaper</string>
     <string name="wallpaper_name">Heatpaper</string>
     <string name="wallpaper_description">Your daily tasks as a heatmap. Updates as you tick tasks off.</string>
+    <string name="tracker_widget_name">Heatpaper tracker</string>
+    <string name="tracker_widget_description">Your heatmap, today\'s tasks and your streak.</string>
+    <string name="notes_widget_name">Heatpaper notes</string>
+    <string name="notes_widget_description">Your latest notes and reminders.</string>
+    <string name="notes_widget_title">Notes</string>
+    <string name="notes_widget_add">New note</string>
 </resources>

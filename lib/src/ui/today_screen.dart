@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/store.dart';
 import '../heatmap/logic.dart';
@@ -149,7 +150,10 @@ class _TodayScreenState extends State<TodayScreen> {
                                 key: ValueKey(t.id),
                                 task: t,
                                 index: i,
-                                onToggle: () => store.toggle(day, t.id),
+                                onToggle: () {
+                                  HapticFeedback.selectionClick();
+                                  store.toggle(day, t.id);
+                                },
                                 onEdit: () => _edit(t),
                                 onDelete: () => _delete(t),
                               );

@@ -83,14 +83,15 @@ class _SetupDialogState extends State<_SetupDialog> {
           step(3, 'Open Scriptable, tap +, tap the empty page and choose Paste. Then tap Done.'),
           step(4, 'Home Screen: touch and hold an empty spot, tap Edit → Add Widget → Scriptable, pick a size and tap Add Widget.'),
           step(5, 'While the apps jiggle, tap the new widget, then Script → choose the script you pasted.'),
+          step(6, 'Notes widget: add a second Scriptable widget the same way, choose the same script, and type notes in Parameter.'),
           Text(
             'Lock Screen: touch and hold it, tap Customize → Lock Screen, tap the widget area and choose Scriptable, then pick the script the same way.',
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
           Text(
-            'The widget shows which days you were productive and today\'s count, never your tasks. '
-            'It updates every few minutes and at midnight.',
+            'The tracker shows which days you were productive and today\'s count, never your tasks. '
+            'The notes widget needs "Show notes on the widget" turned on in Settings. Widgets update every few minutes.',
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ]),
@@ -138,6 +139,14 @@ class IphoneWidgetSection extends StatelessWidget {
             ? 'Every device signed in to your Google account keeps it up to date.'
             : 'Free, with the Scriptable app. ${isIphoneWeb ? 'Takes about a minute.' : 'Set it up on your iPhone.'}'),
       ),
+      if (on)
+        SwitchListTile(
+          secondary: const Icon(Icons.sticky_note_2_outlined),
+          title: const Text('Show notes on the widget'),
+          subtitle: const Text("Copies your newest note titles to Heatpaper's site for the notes widget. Off: notes stay on your devices."),
+          value: uploader.store.settings.widgetNotes,
+          onChanged: (v) => uploader.store.updateSettings((s) => s.widgetNotes = v),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Wrap(spacing: 8, children: [

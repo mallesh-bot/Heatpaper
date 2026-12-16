@@ -42,6 +42,36 @@ class Task {
   Task copy() => Task(id: id, title: title, done: done, pos: pos, updatedAt: updatedAt);
 }
 
+/// A free-form note. The first line works as its title. [remindAt] is when the user asked
+/// to be reminded (the reminder itself lives in their calendar app).
+class Note {
+  Note({required this.id, required this.text, this.remindAt, int? updatedAt})
+      : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  final String id;
+  String text;
+  DateTime? remindAt;
+  int updatedAt;
+
+  String get title => text.trim().split('\n').first.trim();
+  String get body {
+    final i = text.trim().indexOf('\n');
+    return i < 0 ? '' : text.trim().substring(i + 1).trim();
+  }
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'text': text, if (remindAt != null) 'remind': remindAt!.millisecondsSinceEpoch, 'at': updatedAt};
+
+  factory Note.fromJson(Map<String, dynamic> j) => Note(
+        id: j['id'] as String,
+        text: j['text'] as String? ?? '',
+        remindAt: j['remind'] == null ? null : DateTime.fromMillisecondsSinceEpoch((j['remind'] as num).toInt()),
+        updatedAt: (j['at'] as num?)?.toInt() ?? 0,
+      );
+
+  Note copy() => Note(id: id, text: text, remindAt: remindAt, updatedAt: updatedAt);
+}
+
 enum HeatmapLayout { months, grid }
 
 /// Where someone uses Heatpaper. Each device works on its own; "both" turns on
@@ -57,6 +87,7 @@ class Settings {
     this.onboarded = false,
     this.devices = DeviceUse.both,
     this.widgetKey,
+    this.widgetNotes = false,
   });
 
   DateTime start;
@@ -70,6 +101,9 @@ class Settings {
   /// Synced, so every signed-in device keeps the widget up to date.
   String? widgetKey;
 
+  /// Also upload note text so the iPhone notes widget can show it (off unless chosen).
+  bool widgetNotes;
+
   factory Settings.initial(DateTime today) =>
       Settings(start: dateOnly(today), end: addDays(dateOnly(today), 179));
 
@@ -81,6 +115,7 @@ class Settings {
         'onboarded': onboarded,
         'devices': devices.name,
         'widget': widgetKey,
+        'widgetNotes': widgetNotes,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -92,6 +127,7 @@ class Settings {
         onboarded: j['onboarded'] as bool? ?? true,
         devices: DeviceUse.values.firstWhere((d) => d.name == j['devices'], orElse: () => DeviceUse.both),
         widgetKey: j['widget'] as String?,
+        widgetNotes: j['widgetNotes'] as bool? ?? false,
       );
 }
 

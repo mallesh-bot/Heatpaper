@@ -4,7 +4,8 @@
 // on an iPhone can draw it (GET). The key is a random 128-bit id made on the person's
 // device; whoever has it can read or replace that one summary. Only the fields below are
 // kept: goal dates, layout, colours, a 1-4 level per productive day, and today's counts.
-// Never task names. "Turn off" in the app deletes it (DELETE); unused ones go after 180 days.
+// Never task names. Note titles only if the person turned on the notes widget (up to 12
+// notes, short text). "Turn off" in the app deletes it (DELETE); unused ones go after 180 days.
 //
 // Storage: a Cloudflare D1 database bound to this Pages project as DB.
 
@@ -12,6 +13,7 @@ const KEY = /^[0-9a-f]{32}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_BODY = 64 * 1024;
 const MAX_DAYS = 3700; // about ten years of levels
+const MAX_NOTES = 12;
 const FORGET_AFTER_MS = 180 * 24 * 60 * 60 * 1000;
 
 const HEADERS = {
@@ -65,6 +67,17 @@ export function clean(s) {
   const t = s.today;
   if (t && DAY.test(t.date) && isCount(t.done) && isCount(t.total) && t.done <= t.total) {
     out.today = { date: t.date, done: t.done, total: t.total };
+  }
+  if (Array.isArray(s.notes)) {
+    if (s.notes.length > MAX_NOTES * 2) return null;
+    out.notes = [];
+    for (const n of s.notes.slice(0, MAX_NOTES)) {
+      if (!n || typeof n.t !== "string") return null;
+      const note = { t: n.t.slice(0, 120) };
+      if (typeof n.b === "string" && n.b) note.b = n.b.slice(0, 160);
+      if (Number.isInteger(n.r) && n.r > 0) note.r = n.r;
+      out.notes.push(note);
+    }
   }
   return out;
 }

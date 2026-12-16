@@ -2,6 +2,7 @@
 // Shows your Heatpaper heatmap on your iPhone's Home Screen and Lock Screen.
 // Made for you by the Heatpaper app. The link below is yours: anyone with it can see
 // which days you were productive (never your tasks), so keep this script to yourself.
+// For the notes widget: long-press the widget, Edit Widget, and set Parameter to: notes
 const KEY = "__HEATPAPER_KEY__";
 const API = "https://heatpaper.pages.dev/api/widget/" + KEY;
 const APP = "https://heatpaper.pages.dev/app/";
@@ -336,6 +337,71 @@ function drawMessage(family, message) {
   return dc.getImage();
 }
 
+// ---------------------------------------------------------------- notes widget
+
+function fmtReminder(ms) {
+  const d = new Date(ms);
+  const df = new DateFormatter();
+  df.useShortTimeStyle();
+  df.dateFormat = sameDay(d, new Date()) ? "'Today' h:mm a" : "MMM d, h:mm a";
+  return df.string(d);
+}
+
+/** Native text rows: the newest notes with their reminders. */
+function fillNotes(w, family, data) {
+  const lock = family.startsWith("accessory");
+  const c = data && data.colors ? { bg: argb(data.colors.bg), label: argb(data.colors.label), accent: argb(data.colors.shades[3]) }
+    : { bg: ARCTIC.bg, label: ARCTIC.label, accent: ARCTIC.shades[3] };
+  const fg = lock ? new Color("#ffffff") : c.label;
+  if (!lock) {
+    w.backgroundColor = c.bg;
+    w.setPadding(14, 16, 14, 16);
+  }
+  const head = w.addText(lock ? "Notes" : "📝 Notes");
+  head.font = Font.boldSystemFont(lock ? 13 : 15);
+  head.textColor = fg;
+  w.addSpacer(lock ? 2 : 6);
+  const notes = data && data.notes;
+  if (!notes) {
+    const t = w.addText(data ? "In Heatpaper: Settings → iPhone widget → Show notes." : "Open Heatpaper to fill this in.");
+    t.font = Font.systemFont(12);
+    t.textColor = fg;
+    return;
+  }
+  if (notes.length === 0) {
+    const t = w.addText("No notes yet.");
+    t.font = Font.systemFont(13);
+    t.textColor = fg;
+    return;
+  }
+  const max = { small: 3, medium: 3, large: 9, accessoryRectangular: 2 }[family] || 3;
+  for (const n of notes.slice(0, max)) {
+    const row = w.addStack();
+    row.layoutHorizontally();
+    row.centerAlignContent();
+    const t = row.addText(n.t);
+    t.font = Font.semiboldSystemFont(lock ? 12 : 14);
+    t.textColor = fg;
+    t.lineLimit = 1;
+    if (n.r && family !== "small" && !lock) {
+      row.addSpacer(6);
+      const r = row.addText("⏰ " + fmtReminder(n.r));
+      r.font = Font.systemFont(11);
+      r.textColor = c.accent;
+      r.lineLimit = 1;
+    }
+    if (n.b && family === "large") {
+      const b = w.addText(n.b);
+      b.font = Font.systemFont(12);
+      b.textColor = fg;
+      b.textOpacity = 0.7;
+      b.lineLimit = 1;
+    }
+    w.addSpacer(lock ? 1 : 5);
+  }
+  w.addSpacer();
+}
+
 // ---------------------------------------------------------------- widget
 
 async function main() {
@@ -349,7 +415,15 @@ async function main() {
   const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 0, 0, 30);
   w.refreshAfterDate = new Date(Math.min(now.getTime() + 15 * 60 * 1000, midnight.getTime()));
 
-  if (family === "accessoryInline") {
+  if (/note/i.test(args.widgetParameter || "")) {
+    w.url = APP + "?tab=notes";
+    if (family === "accessoryInline") {
+      const n = data && data.notes && data.notes[0];
+      w.addText(n ? "📝 " + n.t : "Heatpaper notes");
+    } else {
+      fillNotes(w, family, data);
+    }
+  } else if (family === "accessoryInline") {
     const m = data && heatmap(data, today);
     const c = m && m.counts;
     const short = c && c.total > 0 ? `${c.done}/${c.total} today` : "no tasks yet";

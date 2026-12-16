@@ -214,6 +214,7 @@ class _WindowsSectionState extends State<_WindowsSection> {
                 v ? await widget.wallpaper?.open() : await widget.wallpaper?.turnOff();
               },
       ),
+      if (Desktop.managesStartup)
       SwitchListTile(
         secondary: const Icon(Icons.power_settings_new),
         title: Text(Desktop.isMac ? 'Open at login' : 'Start with Windows'),

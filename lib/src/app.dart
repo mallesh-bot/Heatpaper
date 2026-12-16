@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'data/store.dart';
 import 'heatmap/palette.dart';
@@ -11,6 +13,7 @@ import 'platform/widget_uploader.dart';
 import 'sync/sync_service.dart';
 import 'ui/heatmap_screen.dart';
 import 'ui/settings_screen.dart';
+import 'ui/notes_screen.dart';
 import 'ui/onboarding.dart';
 import 'ui/today_screen.dart';
 import 'ui/update_dialog.dart';
@@ -94,17 +97,45 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final clock = Clock();
   int index = 0;
   bool _updatePrompted = false;
+  bool _webTabTaken = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForUpdate();
+      _openFromWidget();
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkForUpdate();
+    if (state == AppLifecycleState.resumed) {
+      _checkForUpdate();
+      _openFromWidget();
+    }
+  }
+
+  /// A tap on a Home Screen widget says which screen to show.
+  Future<void> _openFromWidget() async {
+    String? tab;
+    if (kIsWeb) {
+      // iPhone notes widget links to /app/?tab=notes
+      if (!_webTabTaken && Uri.base.queryParameters['tab'] == 'notes') setState(() => index = 1);
+      _webTabTaken = true;
+      return;
+    }
+    try {
+      tab = await const MethodChannel('heatpaper/widgets').invokeMethod<String>('takeLaunchTab');
+    } on MissingPluginException {
+      return; // not Android
+    }
+    if (tab == null || !mounted) return;
+    setState(() => index = tab == 'today' ? 0 : 1);
+    if (tab == 'new_note') {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NoteEditor(store: widget.store)));
+    }
   }
 
   /// Quietly checks (at most every 6 h) and offers the update once per app run.
@@ -119,6 +150,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   static const _destinations = [
     (icon: Icons.check_circle_outline, selected: Icons.check_circle, label: 'Today'),
+    (icon: Icons.sticky_note_2_outlined, selected: Icons.sticky_note_2, label: 'Notes'),
     (icon: Icons.grid_view_outlined, selected: Icons.grid_view_rounded, label: 'Heatmap'),
     (icon: Icons.tune_outlined, selected: Icons.tune, label: 'Settings'),
   ];
@@ -137,6 +169,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       builder: (context, _) {
         final pages = [
           TodayScreen(store: widget.store, today: clock.today),
+          NotesScreen(store: widget.store),
           HeatmapScreen(store: widget.store, today: clock.today, wallpaper: widget.wallpaper, phoneWidget: widget.phoneWidget),
           SettingsScreen(
             store: widget.store,

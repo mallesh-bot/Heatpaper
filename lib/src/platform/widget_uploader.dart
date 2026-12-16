@@ -15,7 +15,8 @@ import 'wallpaper_bridge.dart';
 /// Scriptable app (assets/scriptable_widget.js) and reads the summary from
 /// `https://heatpaper.pages.dev/api/widget/<key>` (functions/api/widget/[key].js).
 /// The summary is the same one the Android wallpaper uses: goal dates, colours, a level
-/// per productive day and today's counts, never task names. Any device with the key (it
+/// per productive day and today's counts, never task names (note titles only once the person
+/// turns on "Show notes on the widget"). Any device with the key (it
 /// syncs with Google) uploads it after changes, so a laptop in the tray keeps it fresh.
 class WidgetUploader {
   WidgetUploader(this.store, {http.Client? client, this.delay = const Duration(seconds: 4)})
@@ -50,7 +51,10 @@ class WidgetUploader {
   Future<bool> upload() async {
     final key = store.settings.widgetKey;
     if (key == null) return false;
-    final body = jsonEncode(WallpaperBridge.snapshot(store));
+    final body = jsonEncode({
+      ...WallpaperBridge.snapshot(store),
+      if (store.settings.widgetNotes) 'notes': WallpaperBridge.notesSnapshot(store, max: 12),
+    });
     if (_sent == '$key$body') return true;
     try {
       final r = await _client

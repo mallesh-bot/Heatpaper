@@ -1,0 +1,49 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:heatmap_app/src/data/store.dart';
+import 'package:heatmap_app/src/models.dart';
+import 'package:heatmap_app/src/platform/calendar/calendar.dart';
+
+void main() {
+  AppStore newStore() => AppStore.memory(Settings(start: DateTime(2026, 12, 1), end: DateTime(2027, 5, 29)));
+
+  test('add, edit, delete and undo notes', () {
+    final s = newStore();
+    final n = s.saveNote(text: 'Groceries\nmilk, eggs')!;
+    expect(n.title, 'Groceries');
+    expect(n.body, 'milk, eggs');
+    final at = DateTime(2026, 12, 20, 9);
+    s.saveNote(id: n.id, text: n.text, remindAt: at);
+    expect(s.notes.single.remindAt, at);
+    expect(s.saveNote(id: n.id, text: '   '), isNull); // emptied = deleted
+    expect(s.notes, isEmpty);
+    s.restoreNote(n);
+    expect(s.notes.single.id, n.id);
+  });
+
+  test('notes sync: later edit wins, deletions stick', () async {
+    final a = newStore(), b = newStore();
+    final n = a.saveNote(text: 'one')!;
+    expect(b.merge(a.toSyncJson()), true);
+    expect(b.notes.single.text, 'one');
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    b.saveNote(id: n.id, text: 'two');
+    expect(a.merge(b.toSyncJson()), true);
+    expect(a.notes.single.text, 'two');
+    a.removeNote(n.id);
+    expect(b.merge(a.toSyncJson()), true);
+    expect(b.notes, isEmpty);
+    expect(a.merge(b.toSyncJson()), false);
+  });
+
+  test('calendar file escapes text and alerts at the time', () {
+    final ics = icsEvent(id: 'x1', title: 'Call; mum, today', details: 'line1\nline2', at: DateTime.utc(2026, 12, 20, 9), now: DateTime.utc(2026, 12, 1));
+    expect(ics, contains('DTSTART:20261220T090000Z'));
+    expect(ics, contains('DTEND:20261220T093000Z'));
+    expect(ics, contains(r'SUMMARY:Call\; mum\, today'));
+    expect(ics, contains(r'DESCRIPTION:line1\nline2'));
+    expect(ics, contains('TRIGGER:PT0M'));
+    expect(ics.split('\r\n').every((l) => l.length <= 75), true);
+    final long = icsEvent(id: 'x', title: 'a' * 200, at: DateTime.utc(2026), now: DateTime.utc(2026));
+    expect(long.replaceAll('\r\n ', ''), contains('SUMMARY:${'a' * 200}'));
+  });
+}

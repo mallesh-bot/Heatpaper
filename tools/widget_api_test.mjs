@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 
 // Cloudflare treats functions/ as ES modules; load it the same way here.
 const src = await readFile(new URL("../functions/api/widget/[key].js", import.meta.url), "utf8");
-const { onRequest } = await import("data:text/javascript," + encodeURIComponent(src));
+const { onRequest, clean } = await import("data:text/javascript," + encodeURIComponent(src));
 
 /** Just enough of D1 for the endpoint: one table, keyed rows. */
 function fakeD1() {
@@ -91,5 +91,18 @@ r = await call("DELETE", KEY);
 assert.equal(r.status, 200);
 assert.equal((await call("GET", KEY)).status, 404);
 assert.equal((await call("OPTIONS", KEY)).status, 204);
+
+// notes: kept short, at most 12, junk fields dropped; a bad note rejects the upload
+{
+  const base = { start: "2026-12-01", end: "2027-05-29", layout: "months", levels: {},
+    colors: { bg: 1, future: 1, missed: 1, filler: 1, label: 1, ring: 1, shades: [1, 2, 3, 4] } };
+  const many = Array.from({ length: 15 }, (_, i) => ({ t: "x".repeat(300), b: "body", r: 1700000000000 + i, secret: 1 }));
+  const out = clean({ ...base, notes: many });
+  assert.equal(out.notes.length, 12);
+  assert.equal(out.notes[0].t.length, 120);
+  assert.equal(out.notes[0].secret, undefined);
+  assert.equal(clean({ ...base, notes: [{ t: 5 }] }), null);
+  assert.equal(clean(base).notes, undefined);
+}
 
 console.log("widget API: all tests passed");

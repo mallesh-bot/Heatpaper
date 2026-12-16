@@ -20,17 +20,17 @@
 <main>
   <a href="./">&larr; Heatpaper</a> &middot; <a href="terms.html">Terms of service</a>
   <h1>Privacy policy</h1>
-  <p class="muted">Last updated: 7 December 2026</p>
+  <p class="muted">Last updated: 16 December 2026</p>
 
   <p>Heatpaper is a to-do list that shows your progress as a heatmap wallpaper. It is built to work without collecting anything about you.</p>
 
   <h2>What Heatpaper stores</h2>
-  <p>Your tasks, your settings and the wallpaper image are saved on your own device (in the web version, in your browser's storage for this site). Your tasks are never uploaded to us. Uninstalling Heatpaper, or using <i>Settings &gt; Delete all tasks</i>, removes them from that device.</p>
+  <p>Your tasks, notes, settings and the wallpaper image are saved on your own device (in the web version, in your browser's storage for this site). Your tasks are never uploaded to us, and your notes are not either unless you turn on the notes widget below. Uninstalling Heatpaper, or using <i>Settings &gt; Delete all tasks</i>, removes them from that device.</p>
 
   <h2>Optional Google sync</h2>
   <p>If you choose <i>Sign in with Google</i> to keep your laptop and phone in sync, Heatpaper asks Google for one permission: <b>access to its own private app folder in your Google Drive</b> (<code>drive.appdata</code>). Heatpaper cannot see, read or change any of your other Drive files, and the folder does not appear in your Drive file list.</p>
   <ul>
-    <li><b>What is stored there:</b> one file with your tasks and Heatpaper settings. Nothing else.</li>
+    <li><b>What is stored there:</b> one file with your tasks, notes and Heatpaper settings. Nothing else.</li>
     <li><b>Who can see it:</b> only you, through Heatpaper on your own devices. The data goes directly between your device and Google; it never passes through a server of ours, and we cannot access it.</li>
     <li><b>Your Google account:</b> Heatpaper uses sign-in only to reach that folder, and reads your email address only to show which account is connected (it stays on your device). It does not read your contacts or anything else.</li>
     <li><b>Turning it off:</b> <i>Settings &gt; Sign out</i> stops syncing. To delete the synced copy, remove Heatpaper in Google Drive under <i>Settings &gt; Manage apps</i> (choose <i>Delete hidden app data</i>), or remove its access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
@@ -42,9 +42,10 @@
   <ul>
     <li>your goal's start and end dates, layout and colours,</li>
     <li>for each productive day, a level from 1 to 4 (how much of that day's list you finished),</li>
-    <li>today's number of finished and planned tasks.</li>
+    <li>today's number of finished and planned tasks,</li>
+    <li>only if you also switch on <i>Show notes on the widget</i>: the title, first line and reminder time of your 12 newest notes.</li>
   </ul>
-  <p>It never contains your task names, your email address or anything else about you. It is stored under a random private link made on your device, which only your devices and your Scriptable script know; it is not linked to your Google account or to you. Your devices update it after changes (if you use Google sync, all of them do). <i>Turn off</i> deletes it from the website straight away, and a summary that hasn't been updated for 180 days is deleted automatically. Cloudflare processes these requests as our hosting provider (see <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>).</p>
+  <p>It never contains your task names, your notes (unless you switched them on), your email address or anything else about you. It is stored under a random private link made on your device, which only your devices and your Scriptable script know; it is not linked to your Google account or to you. Your devices update it after changes (if you use Google sync, all of them do). <i>Turn off</i> deletes it from the website straight away, and a summary that hasn't been updated for 180 days is deleted automatically. Cloudflare processes these requests as our hosting provider (see <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>).</p>
 
   <h2>What Heatpaper sends over the internet</h2>
   <p>Versions downloaded from our website or GitHub check for updates by downloading a small file (<code>latest.json</code>) from GitHub, at most every few hours, and download the new version when you choose to update. These requests contain no information about you or your tasks; GitHub sees an ordinary download request, as with any website (see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>).</p>
@@ -63,6 +64,8 @@
   <ul>
     <li><b>Internet</b>: for the update check above and, if you turn it on, Google sync.</li>
     <li><b>Install apps</b>: only so Heatpaper can install its own updates (not in app-store versions).</li>
+    <li><b>Home Screen widgets</b>: the tracker and notes widgets draw from the data on your phone; nothing is sent anywhere.</li>
+    <li><b>Calendar</b>: none. A note reminder opens your calendar app's own "new event" screen, and you choose to save it there.</li>
     <li><b>Live wallpaper</b>: you choose to set Heatpaper as your wallpaper; it draws your heatmap from the tasks on your phone.</li>
   </ul>
 

@@ -100,7 +100,11 @@ data class Snapshot(
     val ring: Int,
     val shades: IntArray,
     val levels: Map<LocalDate, Int>,
+    val today: Today? = null,
 ) {
+    /** Today's task count, as of the last time the app saved (the widgets ignore it once the day passes). */
+    data class Today(val date: LocalDate, val done: Int, val total: Int)
+
     companion object {
         fun load(json: String?): Snapshot {
             val today = LocalDate.now()
@@ -124,6 +128,9 @@ data class Snapshot(
                     ring = c.getLong("ring").toInt(),
                     shades = IntArray(4) { sh.getLong(it).toInt() },
                     levels = levels,
+                    today = j.optJSONObject("today")?.let { t ->
+                        Today(LocalDate.parse(t.getString("date")), t.optInt("done"), t.optInt("total"))
+                    },
                 )
             } catch (e: Exception) {
                 default(today)

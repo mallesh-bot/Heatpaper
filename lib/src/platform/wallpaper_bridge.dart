@@ -292,10 +292,29 @@ class WallpaperBridge {
     if (_isWindows) await _setWindowsOn(false);
   }
 
+  /// Android: the live wallpaper and both Home Screen widgets (HeatpaperWidgets.kt) read these.
   Future<void> _write() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(snapshotKey, jsonEncode(snapshot(store)));
+    await prefs.setString(notesKey, jsonEncode(notesSnapshot(store)));
+    try {
+      await const MethodChannel('heatpaper/widgets').invokeMethod('refresh');
+    } on MissingPluginException {
+      // tests
+    }
   }
+
+  static const notesKey = 'heatpaper_notes_v1';
+
+  /// What the notes widgets show: the newest notes, title and first body line, plus any reminder.
+  static List<Map<String, dynamic>> notesSnapshot(AppStore store, {int max = 20}) => [
+        for (final n in store.notes.take(max))
+          {
+            't': n.title.length > 120 ? n.title.substring(0, 120) : n.title,
+            'b': n.body.split('\n').first.length > 160 ? n.body.split('\n').first.substring(0, 160) : n.body.split('\n').first,
+            if (n.remindAt != null) 'r': n.remindAt!.millisecondsSinceEpoch,
+          },
+      ];
 
   Future<bool> isActive() async {
     if (!isSupported) return false;

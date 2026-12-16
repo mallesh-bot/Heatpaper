@@ -10,14 +10,16 @@ import '../models.dart';
 /// All app data, stored on the device. Google sync (lib/src/sync) mirrors it through
 /// [toSyncJson] and [merge].
 class AppStore extends ChangeNotifier {
-  AppStore._(this._prefs, this.settings, this._days, this._deleted, this.settingsAt);
+  AppStore._(this._prefs, this.settings, this._days, this._deleted, this.settingsAt, [Map<String, Note>? notes])
+      : _notes = notes ?? {};
 
   static const _key = 'heatmap_data_v1';
 
   /// Bump when the saved JSON changes shape, and migrate older data in [load].
   /// App updates keep this data, so every version must be able to read older ones.
   /// 2: tasks carry `pos` and `at`; deleted task ids are remembered for sync.
-  static const schema = 2;
+  /// 3: notes (deleted note ids share the `deleted` map).
+  static const schema = 3;
 
   /// How long a deleted task is remembered, so a device that was offline doesn't bring it back.
   static const _forgetDeletedAfter = Duration(days: 90);
@@ -25,6 +27,7 @@ class AppStore extends ChangeNotifier {
   final SharedPreferences? _prefs;
   Settings settings;
   final Map<String, List<Task>> _days;
+  final Map<String, Note> _notes;
 
   /// Deleted task id -> when it was deleted (ms).
   final Map<String, int> _deleted;
@@ -61,8 +64,13 @@ class AppStore extends ChangeNotifier {
       days,
       _deletedFromJson(j['deleted']),
       (j['settingsAt'] as num?)?.toInt() ?? 0,
+      _notesFromJson(j['notes']),
     );
   }
+
+  static Map<String, Note> _notesFromJson(Object? raw) => {
+    for (final n in (raw as List? ?? const []).map((n) => Note.fromJson(n as Map<String, dynamic>))) n.id: n,
+  };
 
   static Map<String, List<Task>> _daysFromJson(Object? raw) {
     final days = <String, List<Task>>{};
@@ -107,6 +115,46 @@ class AppStore extends ChangeNotifier {
     final t = _days[dayKey(d)];
     if (t == null || t.isEmpty) return (done: 0, total: 0);
     return (done: t.where((x) => x.done).length, total: t.length);
+  }
+
+  // ---- Notes ----
+
+  /// Newest change first.
+  List<Note> get notes => _notes.values.toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+  Note? noteById(String id) => _notes[id];
+
+  /// Adds or edits a note. Empty text deletes it. Returns the saved note (null if deleted or empty).
+  Note? saveNote({String? id, required String text, DateTime? remindAt}) {
+    final existing = id == null ? null : _notes[id];
+    if (text.trim().isEmpty) {
+      if (existing != null) removeNote(existing.id);
+      return null;
+    }
+    final n = existing ?? Note(id: _newId(), text: text);
+    if (existing != null && existing.text == text && existing.remindAt == remindAt) return existing;
+    n
+      ..text = text
+      ..remindAt = remindAt
+      ..updatedAt = _now();
+    _notes[n.id] = n;
+    _changed();
+    return n;
+  }
+
+  Note? removeNote(String id) {
+    final n = _notes.remove(id);
+    if (n == null) return null;
+    _deleted[id] = _now();
+    _changed();
+    return n;
+  }
+
+  void restoreNote(Note n) {
+    _deleted.remove(n.id);
+    n.updatedAt = _now();
+    _notes[n.id] = n;
+    _changed();
   }
 
   double _nextPos(List<Task> list) => list.isEmpty ? 0 : list.last.pos + 1;
@@ -237,6 +285,10 @@ class AppStore extends ChangeNotifier {
       }
     }
     _days.clear();
+    for (final id in _notes.keys) {
+      _deleted[id] = now;
+    }
+    _notes.clear();
     final onboarded = settings.onboarded;
     final widgetKey = settings.widgetKey; // the iPhone widget keeps working, just empty
     settings = Settings.initial(today)
@@ -272,6 +324,7 @@ class AppStore extends ChangeNotifier {
     'palette': s.paletteId,
     'layout': s.layout.name,
     'widget': s.widgetKey,
+    'widgetNotes': s.widgetNotes,
   };
 
   /// Everything another device needs, in the same shape [merge] reads.
@@ -282,6 +335,7 @@ class AppStore extends ChangeNotifier {
       'settings': _syncedSettings(settings),
       'settingsAt': settingsAt,
       'days': {for (final e in _days.entries) e.key: e.value.map((t) => t.toJson()).toList()},
+      'notes': [for (final n in _notes.values) n.toJson()],
       'deleted': Map.of(_deleted),
     };
   }
@@ -341,6 +395,21 @@ class AppStore extends ChangeNotifier {
       }
     }
 
+    final remoteNotes = _notesFromJson(remote['notes']);
+    for (final id in {..._notes.keys, ...remoteNotes.keys}) {
+      final a = _notes[id], b = remoteNotes[id];
+      final winner = a == null ? b! : (b != null && b.updatedAt > a.updatedAt ? b : a);
+      final deletedAt = _deleted[id];
+      if (deletedAt != null && deletedAt >= winner.updatedAt) {
+        if (_notes.remove(id) != null) changed = true;
+        continue;
+      }
+      if (!identical(winner, a)) {
+        _notes[id] = winner.copy();
+        changed = true;
+      }
+    }
+
     final rs = remote['settings'] as Map<String, dynamic>?;
     final rAt = (remote['settingsAt'] as num?)?.toInt() ?? 0;
     if (rs != null && rAt > settingsAt) {
@@ -367,6 +436,7 @@ class AppStore extends ChangeNotifier {
         'settings': settings.toJson(),
         'settingsAt': settingsAt,
         'days': {for (final e in _days.entries) e.key: e.value.map((t) => t.toJson()).toList()},
+        'notes': [for (final n in _notes.values) n.toJson()],
         'deleted': _deleted,
       }),
     );

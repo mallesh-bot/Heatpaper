@@ -13,6 +13,10 @@ class Desktop {
   static bool get isMac => !kIsWeb && Platform.isMacOS;
   static bool get isDesktop => isWindows || isMac;
 
+  /// Microsoft Store build (--dart-define=STORE=msstore): Windows starts it through the package's
+  /// startup task (pubspec.yaml msix_config), switched in Settings → Apps → Startup, not the Run key.
+  static bool get managesStartup => isDesktop && const String.fromEnvironment('STORE') != 'msstore';
+
   /// Starts hidden in the tray / menu bar when you sign in.
   static Future<bool> startAtLogin() => _bool('getStartAtLogin');
 
@@ -20,6 +24,7 @@ class Desktop {
 
   /// Turns starting at sign-in on or off, and remembers the choice.
   static Future<bool> setStartAtLogin(bool on) async {
+    if (!managesStartup) return false;
     final ok = await _bool('setStartAtLogin', {'on': on});
     if (isDesktop) await (await SharedPreferences.getInstance()).setBool(_startPref, on);
     return ok;
@@ -29,7 +34,7 @@ class Desktop {
   /// skips setup and would never start with Windows again. Put the entry back if the remembered
   /// choice (or, from before it was remembered, setup's default: on) says so.
   static Future<void> restoreStartAtLogin({required bool onboarded}) async {
-    if (!isDesktop || !onboarded) return;
+    if (!managesStartup || !onboarded) return;
     final want = (await SharedPreferences.getInstance()).getBool(_startPref) ?? true;
     if (want && !await startAtLogin()) await _bool('setStartAtLogin', {'on': true});
   }

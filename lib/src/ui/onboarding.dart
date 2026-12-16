@@ -395,6 +395,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
             title: const Text('Use the heatmap as my wallpaper'),
             subtitle: const Text('Your current wallpaper comes back if you turn this off.'),
           ),
+          if (Desktop.managesStartup)
           SwitchListTile(
             value: startWithWindows,
             onChanged: (v) => setState(() => startWithWindows = v),

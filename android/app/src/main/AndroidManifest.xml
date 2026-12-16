@@ -41,6 +41,19 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/heatmap_wallpaper" />
         </service>
+        <!-- Home Screen widgets (HeatpaperWidgets.kt) -->
+        <receiver android:name=".TrackerWidget" android:label="@string/tracker_widget_name" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tracker_widget_info" />
+        </receiver>
+        <receiver android:name=".NotesWidget" android:label="@string/notes_widget_name" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/notes_widget_info" />
+        </receiver>
         <!-- Shares the downloaded update APK with the system installer -->
         <provider
             android:name="androidx.core.content.FileProvider"

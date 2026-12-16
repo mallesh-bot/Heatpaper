@@ -71,4 +71,22 @@ void main() {
     expect(await up.upload(), true);
     up.dispose();
   });
+
+  test('note titles go up only when the notes widget is switched on', () async {
+    final bodies = <String>[];
+    final client = MockClient((r) async {
+      bodies.add(r.body);
+      return http.Response('{"ok":true}', 200);
+    });
+    final store = newStore()..updateSettings((s) => s.widgetKey = WidgetUploader.newKey());
+    store.saveNote(text: 'Dentist\nbring card');
+    final up = WidgetUploader(store, client: client, delay: const Duration(hours: 1));
+    await up.upload();
+    expect(bodies.last.contains('Dentist'), false);
+    store.updateSettings((s) => s.widgetNotes = true);
+    await up.upload();
+    final notes = (jsonDecode(bodies.last) as Map)['notes'] as List;
+    expect(notes.single['t'], 'Dentist');
+    up.dispose();
+  });
 }
