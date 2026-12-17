@@ -65,7 +65,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
       final st = widget.store.settings;
       final painter = HeatmapPainter(
         settings: st,
-        palette: paletteById(st.paletteId),
+        palette: st.palette,
         today: widget.today,
         progressOf: widget.store.progressOf,
         layout: st.layout,
@@ -192,7 +192,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
       builder: (context, _) {
         final store = widget.store;
         final s = store.settings;
-        final pal = paletteById(s.paletteId);
+        final pal = s.palette;
         final stats = computeStats(s, widget.today, store.progressOf);
         final painter = HeatmapPainter(
           settings: s,

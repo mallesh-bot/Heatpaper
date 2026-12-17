@@ -56,7 +56,7 @@ class WallpaperBridge {
     final s = store.settings;
     final today = dateOnly(now ?? DateTime.now());
     final todayProgress = store.progressOf(today);
-    final p = paletteById(s.paletteId);
+    final p = s.palette;
     int argb(Color c) => c.toARGB32();
     final levels = <String, int>{};
     for (var d = s.start; !d.isAfter(s.end); d = addDays(d, 1)) {
@@ -212,7 +212,7 @@ class WallpaperBridge {
       final s = store.settings;
       final painter = HeatmapPainter(
         settings: s,
-        palette: paletteById(s.paletteId),
+        palette: s.palette,
         today: dateOnly(DateTime.now()),
         progressOf: store.progressOf,
         layout: s.layout,

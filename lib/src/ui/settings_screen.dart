@@ -123,6 +123,18 @@ class SettingsScreen extends StatelessWidget {
                             selected: p.id == s.paletteId,
                             onTap: () => store.updateSettings((x) => x.paletteId = p.id),
                           ),
+                        PaletteChip(
+                          palette: customPalette(Color(s.customColor)),
+                          selected: s.paletteId == 'custom',
+                          onTap: () async {
+                            final c = await pickColour(context, Color(s.customColor));
+                            if (c != null) {
+                              store.updateSettings((x) => x
+                                ..customColor = c.toARGB32()
+                                ..paletteId = 'custom');
+                            }
+                          },
+                        ),
                       ]),
                     ),
                   ]),
@@ -475,4 +487,51 @@ class PaletteChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hue and strength sliders with a live preview; returns the picked colour or null.
+Future<Color?> pickColour(BuildContext context, Color start) {
+  var hsl = HSLColor.fromColor(start).withLightness(.5);
+  const hues = [Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000)];
+  return showDialog<Color>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        Widget track(List<Color> colors, double value, double max, String label, ValueChanged<double> on) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(ctx).textTheme.labelLarge),
+                Stack(alignment: Alignment.center, children: [
+                  Container(
+                    height: 14,
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(7)),
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(ctx).copyWith(activeTrackColor: Colors.transparent, inactiveTrackColor: Colors.transparent),
+                    child: Slider(value: value, max: max, label: label, onChanged: (v) => set(() => on(v))),
+                  ),
+                ]),
+              ],
+            );
+        return AlertDialog(
+          title: const Text('Your colour'),
+          content: SizedBox(
+            width: 320,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              PaletteChip(palette: customPalette(hsl.toColor()), selected: false, onTap: () {}),
+              const SizedBox(height: 16),
+              track(hues, hsl.hue, 359.9, 'Hue', (v) => hsl = hsl.withHue(v)),
+              track([hsl.withSaturation(0).toColor(), hsl.withSaturation(1).toColor()], hsl.saturation, 1, 'Strength',
+                  (v) => hsl = hsl.withSaturation(v)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, hsl.toColor()), child: const Text('Use this colour')),
+          ],
+        );
+      },
+    ),
+  );
 }

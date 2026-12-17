@@ -167,16 +167,24 @@ class NoteEditor extends StatefulWidget {
 
 class _NoteEditorState extends State<NoteEditor> {
   late String? id = widget.noteId;
+  late final _heading = TextEditingController(text: widget.store.noteById(id ?? '')?.heading ?? '');
   late final _text = TextEditingController(text: widget.store.noteById(id ?? '')?.text ?? '');
   late DateTime? remindAt = widget.store.noteById(id ?? '')?.remindAt;
 
   void _save() {
-    final saved = widget.store.saveNote(id: id, text: _text.text, remindAt: remindAt);
+    final saved = widget.store.saveNote(id: id, heading: _heading.text, text: _text.text, remindAt: remindAt);
     id = saved?.id;
+  }
+
+  void _onEdit() {
+    final wasNew = id == null;
+    _save();
+    if (wasNew && id != null) setState(() {});
   }
 
   @override
   void dispose() {
+    _heading.dispose();
     _text.dispose(); // every keystroke already saved
     super.dispose();
   }
@@ -290,27 +298,31 @@ class _NoteEditorState extends State<NoteEditor> {
                     ),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: TextField(
+                  controller: _heading,
+                  autofocus: id == null,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  decoration: const InputDecoration(hintText: 'Heading', border: InputBorder.none),
+                  onChanged: (_) => _onEdit(),
+                ),
+              ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   child: TextField(
                     controller: _text,
-                    autofocus: id == null,
                     maxLines: null,
                     expands: true,
                     textAlignVertical: TextAlignVertical.top,
                     textCapitalization: TextCapitalization.sentences,
                     keyboardType: TextInputType.multiline,
                     style: Theme.of(context).textTheme.bodyLarge,
-                    decoration: const InputDecoration(
-                      hintText: 'Write anything. The first line is the title.',
-                      border: InputBorder.none,
-                    ),
-                    onChanged: (_) {
-                      final wasNew = id == null;
-                      _save();
-                      if (wasNew && id != null) setState(() {});
-                    },
+                    decoration: const InputDecoration(hintText: 'Description', border: InputBorder.none),
+                    onChanged: (_) => _onEdit(),
                   ),
                 ),
               ),

@@ -34,7 +34,7 @@ class HeatmapApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final accent = paletteById(store.settings.paletteId).accent;
+        final accent = store.settings.palette.accent;
         ThemeData theme(Brightness b) => ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: b),

@@ -20,6 +20,16 @@ void main() {
     expect(s.notes.single.id, n.id);
   });
 
+  test('heading is the title; without one the first line is', () {
+    final s = newStore();
+    final n = s.saveNote(heading: 'Trip', text: 'pack bags\nbook cab')!;
+    expect(n.title, 'Trip');
+    expect(n.body, 'pack bags\nbook cab');
+    expect(Note.fromJson(n.toJson()).title, 'Trip'); // survives sync
+    expect(s.saveNote(id: n.id, heading: 'Trip', text: '')!.body, ''); // heading alone keeps the note
+    expect(s.saveNote(id: n.id, heading: ' ', text: 'call mum\nat 6')!.title, 'call mum');
+  });
+
   test('notes sync: later edit wins, deletions stick', () async {
     final a = newStore(), b = newStore();
     final n = a.saveNote(text: 'one')!;

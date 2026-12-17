@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heatmap_app/src/data/store.dart';
 import 'package:heatmap_app/src/heatmap/logic.dart';
@@ -28,6 +29,15 @@ void main() {
     expect(dayColor(DateTime(2026, 12, 1), today, s, pal, store.progressOf), pal.missed);
     expect(dayColor(DateTime(2026, 12, 2), today, s, pal, store.progressOf), pal.shades[3]);
     expect(dayColor(DateTime(2026, 12, 6), today, s, pal, store.progressOf), pal.future);
+  });
+
+  test('custom colour builds a dark-to-light palette that syncs', () {
+    final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 31), paletteId: 'custom', customColor: 0xFF26A641);
+    final light = s.palette.shades.map((c) => HSLColor.fromColor(c).lightness).toList();
+    expect(light, orderedEquals([...light]..sort()));
+    expect(s.palette.missed, const Color(0xFF000000));
+    expect(Settings.fromJson(s.toJson()).customColor, 0xFF26A641);
+    expect(paletteById('green').missed, const Color(0xFF000000)); // GitHub-style empty day
   });
 
   test('streaks ignore an unfinished today', () {

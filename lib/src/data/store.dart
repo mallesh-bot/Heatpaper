@@ -124,16 +124,19 @@ class AppStore extends ChangeNotifier {
 
   Note? noteById(String id) => _notes[id];
 
-  /// Adds or edits a note. Empty text deletes it. Returns the saved note (null if deleted or empty).
-  Note? saveNote({String? id, required String text, DateTime? remindAt}) {
+  /// Adds or edits a note. Empty heading and text delete it. Returns the saved note (null if deleted or empty).
+  Note? saveNote({String? id, String heading = '', required String text, DateTime? remindAt}) {
     final existing = id == null ? null : _notes[id];
-    if (text.trim().isEmpty) {
+    if (heading.trim().isEmpty && text.trim().isEmpty) {
       if (existing != null) removeNote(existing.id);
       return null;
     }
     final n = existing ?? Note(id: _newId(), text: text);
-    if (existing != null && existing.text == text && existing.remindAt == remindAt) return existing;
+    if (existing != null && existing.heading == heading && existing.text == text && existing.remindAt == remindAt) {
+      return existing;
+    }
     n
+      ..heading = heading
       ..text = text
       ..remindAt = remindAt
       ..updatedAt = _now();
@@ -325,6 +328,7 @@ class AppStore extends ChangeNotifier {
     'layout': s.layout.name,
     'widget': s.widgetKey,
     'widgetNotes': s.widgetNotes,
+    'custom': s.customColor,
   };
 
   /// Everything another device needs, in the same shape [merge] reads.

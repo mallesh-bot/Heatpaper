@@ -329,7 +329,7 @@ class _OnboardingState extends State<Onboarding> with WidgetsBindingObserver {
   Widget _lookPage() {
     final s = widget.store.settings;
     final preview = Settings(start: start, end: end, paletteId: s.paletteId, layout: s.layout);
-    final pal = paletteById(s.paletteId);
+    final pal = s.palette;
     return ListenableBuilder(
       listenable: widget.store,
       builder: (context, _) => _pageBody(
