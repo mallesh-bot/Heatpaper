@@ -168,12 +168,15 @@
       <ol class="how">
         <li><a href="https://github.com/mallesh-bot/Heatpaper/releases/latest/download/Heatpaper-macOS.zip">Download Heatpaper-macOS.zip</a> and open it.</li>
         <li>Drag <b>Heatpaper</b> into <b>Applications</b>.</li>
-        <li>The first time, right-click Heatpaper and choose <b>Open</b>, then <b>Open</b> again. macOS asks this once for apps not from the App Store.</li>
+        <li>Open Heatpaper. macOS says it <b>could not verify</b> it: click <b>Done</b> (not Move to Bin).</li>
+        <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down to <b>"Heatpaper" was blocked</b> and click <b>Open Anyway</b>, then enter your Mac password. macOS asks this once, because Heatpaper isn't from the App Store.</li>
       </ol>
       <p class="note">The Mac version is new. If something looks wrong, please <a href="https://github.com/mallesh-bot/Heatpaper/issues">tell us</a>.</p>
     </div>
 
     <div class="steps" id="t-iphone">
+     <div class="install">
+      <div>
       <ol class="how">
         <li>On your iPhone, open <a href="app/"><b>heatpaper.pages.dev/app</b></a> in <b>Safari</b>.</li>
         <li>Tap the <b>Share</b> button, then <b>Add to Home Screen</b>. Heatpaper now opens like an app, full screen, with its own icon.</li>
@@ -182,6 +185,12 @@
         <li>Also use Heatpaper on a laptop or Android? <b>Settings</b> &rarr; <b>Sign in with Google</b> on each, with the same account, and your tasks stay in sync.</li>
       </ol>
       <p class="note">Apple doesn't let any app change the wallpaper by itself, so on iPhone the heatmap lives in a widget, or you save a fresh wallpaper image whenever you like. Heatpaper itself needs nothing from the App Store, and it works on iPad and in any browser too.</p>
+      </div>
+      <figure class="video" hidden>
+        <video src="img/iphone.mp4" poster="img/iphone.jpg" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption>The whole iPhone setup with the widget, start to finish</figcaption>
+      </figure>
+     </div>
     </div>
   </section>
 
@@ -234,9 +243,10 @@
   };
   if (os === 'android' || os === 'iphone') document.body.classList.add('phone');
   // Show the install video only once it actually loads.
-  const vid = document.querySelector('#install-video video');
-  vid.addEventListener('loadeddata', () => { document.getElementById('install-video').hidden = false; });
-  vid.load();
+  for (const vid of document.querySelectorAll('.video video')) {
+    vid.addEventListener('loadeddata', () => { vid.parentElement.hidden = false; });
+    vid.load();
+  }
   const btn = document.getElementById('main-btn');
   if (links[os]) {
     btn.href = links[os][0];

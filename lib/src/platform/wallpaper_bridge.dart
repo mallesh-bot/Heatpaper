@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/store.dart';
 import '../heatmap/logic.dart';
 import '../heatmap/painter.dart';
-import '../heatmap/palette.dart';
 import '../models.dart';
 
 /// Keeps the platform wallpaper in sync with the app.

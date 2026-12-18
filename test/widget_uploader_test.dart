@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heatmap_app/src/data/store.dart';
 import 'package:heatmap_app/src/models.dart';
@@ -87,6 +88,26 @@ void main() {
     await up.upload();
     final notes = (jsonDecode(bodies.last) as Map)['notes'] as List;
     expect(notes.single['t'], 'Dentist');
+    up.dispose();
+  });
+
+  test('leaving the app uploads a waiting change straight away', () async {
+    var puts = 0;
+    final client = MockClient((r) async {
+      puts++;
+      return http.Response('{"ok":true}', 200);
+    });
+    final store = newStore()..updateSettings((s) => s.widgetKey = WidgetUploader.newKey());
+    final up = WidgetUploader(store, client: client, delay: const Duration(hours: 1));
+    store.addTask(DateTime.now(), 'Gym');
+    expect(puts, 0); // still waiting out the delay
+    final binding = TestWidgetsFlutterBinding.instance;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(puts, 1);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     up.dispose();
   });
 }

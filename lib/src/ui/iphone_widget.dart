@@ -80,7 +80,7 @@ class _SetupDialogState extends State<_SetupDialog> {
                   }
                 },
               )),
-          step(3, 'Open Scriptable, tap +, tap the empty page and choose Paste. Then tap Done.'),
+          step(3, 'Open Scriptable, tap +, tap the empty page and choose Paste. Then tap Done. You only do this once: the widget updates itself, and no Shortcut is needed.'),
           step(4, 'Home Screen: touch and hold an empty spot, tap Edit → Add Widget → Scriptable, pick a size and tap Add Widget.'),
           step(5, 'While the apps jiggle, tap the new widget, then Script → choose the script you pasted.'),
           step(6, 'Notes widget: add a second Scriptable widget the same way, choose the same script, and type notes in Parameter.'),

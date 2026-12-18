@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/store.dart';
-import 'heatmap/palette.dart';
 import 'models.dart';
 import 'platform/updater.dart';
 import 'platform/wallpaper_bridge.dart';

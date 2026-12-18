@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
 
 import '../data/store.dart';
@@ -25,6 +26,8 @@ class WidgetUploader {
     _schedule();
     // "today" in the summary moves on at midnight even when nothing else changes.
     _tick = Timer.periodic(const Duration(minutes: 30), (_) => upload());
+    // Leaving the app (Safari suspends the page) must not lose a change still waiting out the delay.
+    _life = AppLifecycleListener(onHide: _flush, onPause: _flush, onResume: _flush);
   }
 
   static const base = 'https://heatpaper.pages.dev/api/widget/';
@@ -36,6 +39,7 @@ class WidgetUploader {
   final Duration delay;
   Timer? _debounce;
   Timer? _tick;
+  late final AppLifecycleListener _life;
   String? _sent; // key + body of the last successful upload
   String? _template;
 
@@ -45,6 +49,11 @@ class WidgetUploader {
     if (!isOn) return;
     _debounce?.cancel();
     _debounce = Timer(delay, upload);
+  }
+
+  void _flush() {
+    _debounce?.cancel();
+    unawaited(upload());
   }
 
   /// Uploads the summary if it changed since the last upload. True when the site has it.
@@ -122,5 +131,6 @@ class WidgetUploader {
     store.removeListener(_schedule);
     _debounce?.cancel();
     _tick?.cancel();
+    _life.dispose();
   }
 }
