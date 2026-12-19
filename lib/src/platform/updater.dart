@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,7 +74,8 @@ UpdateInfo? pickUpdate(
 enum UpdatePhase { idle, checking, available, downloading, installing, upToDate, failed }
 
 /// Checks GitHub Releases for a newer version, downloads it and verifies its SHA-256.
-/// Android: hands the APK to the system installer (one tap).
+/// Android: opens the APK link in the browser, which downloads it; the user taps it to install.
+/// (No install permission: Play Protect flags apps that install APKs themselves.)
 /// Windows: runs the new Heatpaper-Setup.exe silently; it closes and reopens the app.
 class Updater extends ChangeNotifier {
   Updater();
@@ -184,12 +184,21 @@ class Updater extends ChangeNotifier {
   Future<bool> install() async {
     final u = available;
     if (u == null || _cacheDir == null) return false;
+    if (!_isWindows && !_isMac) {
+      try {
+        await _channel.invokeMethod('openUrl', {'url': u.url});
+        return true;
+      } catch (e) {
+        _set(UpdatePhase.failed, err: _friendly(e));
+        return false;
+      }
+    }
     _set(UpdatePhase.downloading);
     final dir = Directory('$_cacheDir/heatpaper-updates');
     try {
       if (dir.existsSync()) dir.deleteSync(recursive: true); // drop older downloads
       dir.createSync(recursive: true);
-      final file = File('${dir.path}/${_isWindows ? 'Heatpaper-Setup-${u.version}.exe' : _isMac ? 'Heatpaper-macOS-${u.version}.zip' : 'heatpaper-${u.version}.apk'}');
+      final file = File('${dir.path}/${_isWindows ? 'Heatpaper-Setup-${u.version}.exe' : 'Heatpaper-macOS-${u.version}.zip'}');
       // Mobile connections drop; retry a couple of times before giving up.
       for (var attempt = 1;; attempt++) {
         try {
@@ -207,24 +216,10 @@ class Updater extends ChangeNotifier {
         await const MethodChannel('heatpaper/desktop').invokeMethod('installMacUpdate', {'zip': file.path});
         return true;
       }
-      if (_isWindows) {
-        // The installer closes this app, replaces it, and starts it again.
-        await Process.start(file.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], mode: ProcessStartMode.detached);
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        await Desktop.quit();
-        return true;
-      }
-      // Android asks once per app for "Install unknown apps"; wait for the user to come back.
-      if (await _channel.invokeMethod<bool>('canInstall') != true) {
-        await _channel.invokeMethod('openInstallPermission');
-        await _nextResume();
-        if (await _channel.invokeMethod<bool>('canInstall') != true) {
-          throw const FormatException('Allow "Install unknown apps" for Heatpaper to update.');
-        }
-      }
-      await _channel.invokeMethod('install', {'path': file.path});
-      // The installer replaces this app; if the user cancels we're back on the dialog.
-      _set(UpdatePhase.available);
+      // Windows: the installer closes this app, replaces it, and starts it again.
+      await Process.start(file.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], mode: ProcessStartMode.detached);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Desktop.quit();
       return true;
     } catch (e) {
       _set(UpdatePhase.failed, err: _friendly(e));
@@ -273,21 +268,11 @@ class Updater extends ChangeNotifier {
     }
   }
 
-  Future<void> _nextResume() {
-    final done = Completer<void>();
-    late final AppLifecycleListener l;
-    l = AppLifecycleListener(onResume: () {
-      l.dispose();
-      if (!done.isCompleted) done.complete();
-    });
-    return done.future;
-  }
-
   static String _friendly(Object e) {
     if (e is SocketException || e is TimeoutException) return 'No internet connection.';
     if (e is FormatException) return e.message;
     if (e is HttpException) return e.message;
-    if (e is PlatformException) return e.message ?? 'Couldn\'t open the installer.';
+    if (e is PlatformException) return e.message ?? 'Couldn\'t open the download.';
     return 'Something went wrong ($e).';
   }
 }

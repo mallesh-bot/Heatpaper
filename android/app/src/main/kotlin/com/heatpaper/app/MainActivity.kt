@@ -7,9 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.CalendarContract
-import android.provider.Settings
-import androidx.core.content.FileProvider
-import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -103,23 +100,13 @@ class MainActivity : FlutterActivity() {
                         "cacheDir" to cacheDir.absolutePath,
                     ))
                 }
-                "canInstall" -> result.success(packageManager.canRequestPackageInstalls())
-                // Android's per-app "Install unknown apps" switch, asked for once
-                "openInstallPermission" -> {
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                    result.success(true)
-                }
-                "install" -> {
+                // Updates: the browser downloads the APK and the user installs it from there.
+                "openUrl" -> {
                     try {
-                        val file = File(call.argument<String>("path")!!)
-                        val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
-                        val intent = Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(intent)
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         result.success(true)
                     } catch (e: Exception) {
-                        result.error("install_failed", e.message, null)
+                        result.error("no_browser", "Couldn't open the download. Get it from heatpaper.pages.dev.", null)
                     }
                 }
                 else -> result.notImplemented()

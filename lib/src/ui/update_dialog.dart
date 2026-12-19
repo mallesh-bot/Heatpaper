@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../platform/updater.dart';
@@ -31,6 +32,10 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater) {
             ],
             const SizedBox(height: 12),
             Text('Your tasks and settings stay as they are.', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            if (defaultTargetPlatform == TargetPlatform.android) ...[
+              const SizedBox(height: 4),
+              Text('Update opens your browser to download it. Tap the download to install.', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ],
             if (updater.phase == UpdatePhase.downloading) ...[
               const SizedBox(height: 16),
               LinearProgressIndicator(value: updater.progress),
