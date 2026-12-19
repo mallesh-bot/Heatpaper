@@ -227,7 +227,9 @@ class WallpaperBridge {
         dir.createSync(recursive: true);
         // Alternate file names: Windows sometimes keeps showing a cached image for the same path.
         _flip ^= 1;
-        final file = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'a' : 'b'}.png');
+        // macOS caches the image per path, so going back to a used name can show an old picture.
+        final name = Platform.isMacOS ? '${DateTime.now().millisecondsSinceEpoch}' : (_flip == 0 ? 'a' : 'b');
+        final file = File('${dir.path}${Platform.pathSeparator}wallpaper_$name.png');
         await file.writeAsBytes(png, flush: true);
         final before = Platform.isWindows ? _shownStamp() : null;
         final ok = await _desktop.invokeMethod<bool>('setWallpaper', {'path': file.path}) ?? false;
@@ -235,8 +237,10 @@ class WallpaperBridge {
         if (showed != false) {
           _lastFile = file.path;
           _lastDay = dateOnly(DateTime.now());
-          final other = File('${dir.path}${Platform.pathSeparator}wallpaper_${_flip == 0 ? 'b' : 'a'}.png');
-          if (other.existsSync()) other.deleteSync();
+          for (final f in dir.listSync().whereType<File>()) {
+            final n = f.uri.pathSegments.last;
+            if (n.startsWith('wallpaper_') && n.endsWith('.png') && f.path != file.path) f.deleteSync();
+          }
           await prefs.setInt(_winDirKey, _dirIndex);
           _cleanOtherDirs(dirs, dir);
           return true;
