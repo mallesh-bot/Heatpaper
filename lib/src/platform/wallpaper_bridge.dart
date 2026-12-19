@@ -295,11 +295,12 @@ class WallpaperBridge {
     if (_isWindows) await _setWindowsOn(false);
   }
 
-  /// Android: the live wallpaper and both Home Screen widgets (HeatpaperWidgets.kt) read these.
+  /// Android: the live wallpaper and the Home Screen widgets (HeatpaperWidgets.kt) read these.
   Future<void> _write() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(snapshotKey, jsonEncode(snapshot(store)));
     await prefs.setString(notesKey, jsonEncode(notesSnapshot(store)));
+    await prefs.setString(tasksKey, jsonEncode(tasksSnapshot(store)));
     try {
       await const MethodChannel('heatpaper/widgets').invokeMethod('refresh');
     } on MissingPluginException {
@@ -308,6 +309,16 @@ class WallpaperBridge {
   }
 
   static const notesKey = 'heatpaper_notes_v1';
+  static const tasksKey = 'heatpaper_tasks_v1';
+
+  /// What the Android tasks widget shows: today's tasks in order. Stays on the phone.
+  static Map<String, dynamic> tasksSnapshot(AppStore store, {DateTime? now}) {
+    final today = dateOnly(now ?? DateTime.now());
+    return {
+      'date': dayKey(today),
+      'tasks': [for (final t in store.tasksFor(today)) {'t': t.title, 'd': t.done}],
+    };
+  }
 
   /// What the notes widgets show: the newest notes, title and first body line, plus any reminder.
   static List<Map<String, dynamic>> notesSnapshot(AppStore store, {int max = 20}) => [
