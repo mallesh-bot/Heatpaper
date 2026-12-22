@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -19,6 +20,8 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,6 +55,53 @@ object HeatpaperWidgets {
         }
     }
 
+    /** Colours for one widget: a solid header block with white text, over paper or the wallpaper. */
+    class Colors(val block: Int, val paper: Int, val ink: Int, val faded: Int, val pen: Int)
+
+    fun colors(context: Context, s: Snapshot): Colors {
+        val l = s.look ?: return Colors(s.shades[1], s.bg, s.label, s.label, s.shades[3])
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val c = if (night) l.dark else l.light
+        return Colors(l.block, c[0], c[1], c[2], c[3])
+    }
+
+    fun json(context: Context, key: String): String? =
+        context.getSharedPreferences(HeatmapWallpaperService.PREFS_FILE, Context.MODE_PRIVATE).getString(key, null)
+
+    /** The shared colour-block frame: big [title] and + on the block, [list] on the paper below. */
+    fun block(context: Context, c: Colors, title: String, list: CharSequence, tab: String, addTab: String, addLabel: String, request: Int, heightDp: Int, headerDp: Int): RemoteViews {
+        val v = RemoteViews(context.packageName, R.layout.widget_block)
+        v.setInt(R.id.block_paper, "setColorFilter", c.paper)
+        v.setInt(R.id.block_top, "setColorFilter", c.block)
+        v.setTextViewText(R.id.block_title, title)
+        v.setTextViewText(R.id.block_list, list)
+        v.setTextColor(R.id.block_list, c.ink)
+        // Only whole lines: 15sp text plus 5dp spacing, in what the header leaves free.
+        val dm = context.resources.displayMetrics
+        val line = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17.6f, dm) + 5 * dm.density
+        v.setInt(R.id.block_list, "setMaxLines", max(1, ((heightDp - headerDp - 18) * dm.density / line).toInt()))
+        v.setContentDescription(R.id.block_add, addLabel)
+        v.setOnClickPendingIntent(R.id.block_root, openApp(context, tab, request))
+        v.setOnClickPendingIntent(R.id.block_add, openApp(context, addTab, request + 1))
+        return v
+    }
+
+    /** The last seven days as squares on the block, brighter for fuller days. */
+    fun lastDays(s: Snapshot, today: LocalDate): Bitmap {
+        val cell = 48
+        val gap = 12
+        val bmp = Bitmap.createBitmap(7 * cell + 6 * gap, cell, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val alpha = intArrayOf(0x38, 0x70, 0x9C, 0xCC, 0xFF)
+        for (i in 0 until 7) {
+            p.color = (alpha[(s.levels[today.minusDays(6L - i)] ?: 0).coerceIn(0, 4)] shl 24) or 0xFFFFFF
+            val x = (i * (cell + gap)).toFloat()
+            c.drawRoundRect(RectF(x, 0f, x + cell, cell.toFloat()), 13f, 13f, p)
+        }
+        return bmp
+    }
+
     fun openApp(context: Context, tab: String, request: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_TAB, tab)
@@ -64,11 +114,13 @@ object HeatpaperWidgets {
         return Snapshot.load(prefs.getString(HeatmapWallpaperService.SNAPSHOT_KEY, null))
     }
 
+    fun heightDp(options: Bundle): Int = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
+
     /** Widget size in pixels (portrait width x height), capped to keep the bitmap small. */
     fun sizePx(context: Context, options: Bundle): Pair<Int, Int> {
         val d = context.resources.displayMetrics.density
         val wDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 250
-        val hDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
+        val hDp = heightDp(options)
         val scale = min(d, 2.5f)
         return Pair((wDp * scale).roundToInt().coerceIn(80, 1200), (hDp * scale).roundToInt().coerceIn(80, 1400))
     }
@@ -90,10 +142,11 @@ class TrackerWidget : AppWidgetProvider() {
     }
 
     companion object {
-        fun views(context: Context, s: Snapshot, w: Int, h: Int): RemoteViews {
+        /** [countShown]: the tasks half of a combo already says what's left, so lead with the streak. */
+        fun views(context: Context, s: Snapshot, w: Int, h: Int, countShown: Boolean = false): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_tracker)
-            views.setImageViewBitmap(R.id.widget_image, draw(s, w, h, LocalDate.now()))
-            views.setContentDescription(R.id.widget_image, headline(s, LocalDate.now()))
+            views.setImageViewBitmap(R.id.widget_image, draw(s, HeatpaperWidgets.colors(context, s).block, w, h, LocalDate.now(), countShown))
+            views.setContentDescription(R.id.widget_image, "Heatmap. ${headline(s, LocalDate.now())}")
             views.setOnClickPendingIntent(R.id.widget_image, HeatpaperWidgets.openApp(context, "today", 1))
             return views
         }
@@ -108,36 +161,42 @@ class TrackerWidget : AppWidgetProvider() {
         fun headline(s: Snapshot, today: LocalDate): String {
             val t = s.today?.takeIf { it.date == today }
             return when {
-                t == null || t.total == 0 -> "No tasks yet today"
-                t.done == t.total -> "All ${t.total} done today"
-                else -> "Today ${t.done} of ${t.total}"
+                t == null || t.total == 0 -> "No tasks yet"
+                t.done == t.total -> "All done"
+                else -> "${t.total - t.done} left"
             }
         }
 
-        fun draw(s: Snapshot, w: Int, h: Int, today: LocalDate): Bitmap {
+        fun draw(s: Snapshot, block: Int, w: Int, h: Int, today: LocalDate, countShown: Boolean): Bitmap {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            val radius = min(w, h) * 0.12f
+            val radius = min(min(w, h) * 0.14f, 55f)
             c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW) })
             c.drawColor(s.bg)
 
-            val header = (h * 0.2f).coerceIn(28f, 90f)
-            val pad = header * 0.45f
+            val header = (h * 0.3f).coerceIn(34f, 130f)
+            c.drawRect(0f, 0f, w.toFloat(), header, Paint().apply { color = block })
+            val pad = max(header * 0.28f, radius * 0.6f)
             val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = s.label
+                color = 0xFFFFFFFF.toInt()
                 textSize = header * 0.5f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
-            c.drawText(headline(s, today), pad, header * 0.78f, text)
             val st = streak(s, today)
-            if (st > 0) {
-                val label = "🔥 $st"
-                c.drawText(label, w - pad - text.measureText(label), header * 0.78f, text)
+            val streakText = if (st > 0) "$st day streak" else ""
+            val title = if (countShown) streakText.ifEmpty { "Heatmap" } else headline(s, today)
+            val mid = header * 0.5f
+            c.drawText(title, pad, mid - (text.ascent() + text.descent()) / 2, text)
+            val titleEnd = pad + text.measureText(title)
+            text.textSize = header * 0.26f
+            val labelW = text.measureText(streakText)
+            if (!countShown && titleEnd + pad + labelW + pad <= w) {
+                c.drawText(streakText, w - pad - labelW, mid - (text.ascent() + text.descent()) / 2, text)
             }
 
             // The most recent weeks, Monday to Sunday down, as many as fit; today is in the last column.
-            val top = header + pad * 0.2f
-            val pitch = min((h - top - pad) / 7f, (w - 2 * pad) / 8f)
+            val top = header + pad * 0.7f
+            val pitch = min((h - top - pad * 0.5f) / 7f, (w - 2 * pad) / 8f)
             val cols = ((w - 2 * pad) / pitch).toInt().coerceAtLeast(1)
             val left = (w - cols * pitch) / 2 + pitch * 0.1f
             val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
@@ -166,101 +225,91 @@ class TrackerWidget : AppWidgetProvider() {
     }
 }
 
-/** The newest notes, with their reminders. */
+/** The newest notes (pinned first), with their reminders. */
 class NotesWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = views(context, HeatpaperWidgets.snapshot(context))
-        for (id in ids) manager.updateAppWidget(id, views)
+        val s = HeatpaperWidgets.snapshot(context)
+        for (id in ids) manager.updateAppWidget(id, views(context, s, HeatpaperWidgets.heightDp(manager.getAppWidgetOptions(id))))
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) =
+        onUpdate(context, manager, intArrayOf(id))
+
     companion object {
-        fun views(context: Context, s: Snapshot): RemoteViews {
-            val prefs = context.getSharedPreferences(HeatmapWallpaperService.PREFS_FILE, Context.MODE_PRIVATE)
-            val notes = try { JSONArray(prefs.getString(HeatpaperWidgets.NOTES_KEY, "[]")) } catch (e: Exception) { JSONArray() }
-            val accent = s.shades[3]
+        fun views(context: Context, s: Snapshot, heightDp: Int): RemoteViews {
+            val c = HeatpaperWidgets.colors(context, s)
+            val notes = try { JSONArray(HeatpaperWidgets.json(context, HeatpaperWidgets.NOTES_KEY) ?: "[]") } catch (e: Exception) { JSONArray() }
             val text = SpannableStringBuilder()
-            if (notes.length() == 0) {
-                text.append("No notes yet. Tap to write one.")
+            fun add(t: String, vararg spans: Any) {
+                val at = text.length
+                text.append(t)
+                for (x in spans) text.setSpan(x, at, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
+            if (notes.length() == 0) add("Tap + to write your first note.", ForegroundColorSpan(c.faded))
             val time = DateFormat.getTimeInstance(DateFormat.SHORT)
             val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
             for (i in 0 until min(notes.length(), 12)) {
                 val n = notes.getJSONObject(i)
                 if (text.isNotEmpty()) text.append("\n")
-                val start = text.length
-                text.append(n.optString("t"))
-                text.setSpan(StyleSpan(Typeface.BOLD), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (n.has("c")) add("■  ", ForegroundColorSpan(n.getLong("c").toInt()))
+                add(n.optString("t"), StyleSpan(Typeface.BOLD))
+                val body = n.optString("b")
+                if (body.isNotEmpty()) add("\n$body", RelativeSizeSpan(0.9f), ForegroundColorSpan(c.faded))
                 if (n.has("r")) {
                     val at = Date(n.getLong("r"))
-                    val s0 = text.length
-                    text.append("  ⏰ ${day.format(at)} ${time.format(at)}")
-                    text.setSpan(ForegroundColorSpan(accent), s0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    text.setSpan(RelativeSizeSpan(0.85f), s0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                val body = n.optString("b")
-                if (body.isNotEmpty()) {
-                    val s1 = text.length
-                    text.append("\n").append(body)
-                    text.setSpan(RelativeSizeSpan(0.9f), s1, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    text.setSpan(ForegroundColorSpan((s.label and 0x00FFFFFF) or (0xB0 shl 24)), s1, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    add("\n${day.format(at)}, ${time.format(at)}", RelativeSizeSpan(0.85f), ForegroundColorSpan(c.pen))
                 }
             }
-            val views = RemoteViews(context.packageName, R.layout.widget_notes)
-            views.setInt(R.id.notes_bg, "setColorFilter", s.bg)
-            views.setTextColor(R.id.notes_title, s.label)
-            views.setTextColor(R.id.notes_add, accent)
-            views.setTextColor(R.id.notes_list, s.label)
-            views.setTextViewText(R.id.notes_list, text)
-            views.setOnClickPendingIntent(R.id.notes_root, HeatpaperWidgets.openApp(context, "notes", 2))
-            views.setOnClickPendingIntent(R.id.notes_add, HeatpaperWidgets.openApp(context, "new_note", 3))
-            return views
+            return HeatpaperWidgets.block(context, c, "Notes", text, "notes", "new_note", "New note", 2, heightDp, 58)
         }
     }
 }
 
-/** Today's tasks, ticked ones crossed out. */
+/** What's left today on top, ticked tasks crossed out below. */
 class TasksWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = views(context, HeatpaperWidgets.snapshot(context))
-        for (id in ids) manager.updateAppWidget(id, views)
+        val s = HeatpaperWidgets.snapshot(context)
+        for (id in ids) {
+            val h = HeatpaperWidgets.heightDp(manager.getAppWidgetOptions(id))
+            manager.updateAppWidget(id, views(context, s, h, days = true))
+        }
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) =
+        onUpdate(context, manager, intArrayOf(id))
+
     companion object {
-        fun views(context: Context, s: Snapshot): RemoteViews {
-            val prefs = context.getSharedPreferences(HeatmapWallpaperService.PREFS_FILE, Context.MODE_PRIVATE)
-            val j = try { JSONObject(prefs.getString(HeatpaperWidgets.TASKS_KEY, "{}")) } catch (e: Exception) { JSONObject() }
+        fun views(context: Context, s: Snapshot, heightDp: Int, days: Boolean = false): RemoteViews {
+            val c = HeatpaperWidgets.colors(context, s)
+            val j = try { JSONObject(HeatpaperWidgets.json(context, HeatpaperWidgets.TASKS_KEY) ?: "{}") } catch (e: Exception) { JSONObject() }
             // Saved yesterday and not opened since: today has no tasks yet.
-            val tasks = if (j.optString("date") == LocalDate.now().toString()) j.optJSONArray("tasks") ?: JSONArray() else JSONArray()
-            val accent = s.shades[3]
-            val dim = (s.label and 0x00FFFFFF) or (0x80 shl 24)
+            val saved = if (j.optString("date") == LocalDate.now().toString()) j.optJSONArray("tasks") ?: JSONArray() else JSONArray()
+            // Unfinished first, so a small widget shows what still needs doing.
+            val tasks = (0 until saved.length()).map { saved.getJSONObject(it) }.sortedBy { it.optBoolean("d") }
+            val left = tasks.count { !it.optBoolean("d") }
             val text = SpannableStringBuilder()
-            if (tasks.length() == 0) text.append("No tasks today. Tap + to add one.")
-            var done = 0
-            for (i in 0 until tasks.length()) {
-                val t = tasks.getJSONObject(i)
+            if (tasks.isEmpty()) {
+                text.append("Tap + to plan your day.")
+                text.setSpan(ForegroundColorSpan(c.faded), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            for (t in tasks) {
                 if (text.isNotEmpty()) text.append("\n")
+                val done = t.optBoolean("d")
                 val start = text.length
-                if (t.optBoolean("d")) {
-                    done++
-                    text.append("✓  ").append(t.optString("t"))
-                    text.setSpan(ForegroundColorSpan(dim), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.append(if (done) "✓  " else "□  ").append(t.optString("t"))
+                text.setSpan(ForegroundColorSpan(c.pen), start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (done) {
+                    text.setSpan(ForegroundColorSpan(c.faded), start + 3, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     text.setSpan(StrikethroughSpan(), start + 3, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                } else {
-                    text.append("○  ").append(t.optString("t"))
-                    text.setSpan(ForegroundColorSpan(accent), start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
-            val views = RemoteViews(context.packageName, R.layout.widget_notes)
-            views.setInt(R.id.notes_bg, "setColorFilter", s.bg)
-            views.setTextViewText(R.id.notes_title, if (tasks.length() == 0) "Today" else "Today  $done/${tasks.length()}")
-            views.setTextColor(R.id.notes_title, s.label)
-            views.setTextColor(R.id.notes_add, accent)
-            views.setContentDescription(R.id.notes_add, "Add a task")
-            views.setTextColor(R.id.notes_list, s.label)
-            views.setTextViewText(R.id.notes_list, text)
-            views.setOnClickPendingIntent(R.id.notes_root, HeatpaperWidgets.openApp(context, "today", 4))
-            views.setOnClickPendingIntent(R.id.notes_add, HeatpaperWidgets.openApp(context, "today", 4))
-            return views
+            val title = if (tasks.isEmpty()) "Today" else if (left == 0) "All done" else "$left left"
+            val v = HeatpaperWidgets.block(context, c, title, text, "today", "today", "Add a task", 4, heightDp, if (days) 82 else 58)
+            if (days) {
+                v.setViewVisibility(R.id.block_days, View.VISIBLE)
+                v.setImageViewBitmap(R.id.block_days, HeatpaperWidgets.lastDays(s, LocalDate.now()))
+            }
+            return v
         }
     }
 }
@@ -294,11 +343,14 @@ class ComboWidget : AppWidgetProvider() {
             val gap = (6 * context.resources.displayMetrics.density).roundToInt()
             val s = HeatpaperWidgets.snapshot(context)
             val views = RemoteViews(context.packageName, R.layout.widget_combo)
-            parts(context, id).forEachIndexed { i, part ->
+            val half = max(80, (h - gap) / 2)
+            val halfDp = (HeatpaperWidgets.heightDp(manager.getAppWidgetOptions(id)) - 6) / 2
+            val parts = parts(context, id)
+            parts.forEachIndexed { i, part ->
                 val child = when (part) {
-                    "tracker" -> TrackerWidget.views(context, s, w, max(80, (h - gap) / 2))
-                    "notes" -> NotesWidget.views(context, s)
-                    else -> TasksWidget.views(context, s)
+                    "tracker" -> TrackerWidget.views(context, s, w, half, countShown = "tasks" in parts)
+                    "notes" -> NotesWidget.views(context, s, halfDp)
+                    else -> TasksWidget.views(context, s, halfDp)
                 }
                 views.addView(if (i == 0) R.id.combo_top else R.id.combo_bottom, child)
             }

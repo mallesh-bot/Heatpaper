@@ -11,6 +11,4 @@
     <string name="tasks_widget_description">Today\'s tasks, always in view.</string>
     <string name="combo_widget_name">Heatpaper combo</string>
     <string name="combo_widget_description">Pick any two: heatmap, tasks or notes.</string>
-    <string name="notes_widget_title">Notes</string>
-    <string name="notes_widget_add">New note</string>
 </resources>

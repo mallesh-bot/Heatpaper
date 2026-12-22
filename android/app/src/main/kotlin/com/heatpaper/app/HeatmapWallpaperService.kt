@@ -101,7 +101,11 @@ data class Snapshot(
     val shades: IntArray,
     val levels: Map<LocalDate, Int>,
     val today: Today? = null,
+    /** Widget colours from the app; null until the updated app has been opened once. */
+    val look: Look? = null,
 ) {
+    class Look(val block: Int, val light: IntArray, val dark: IntArray)
+
     /** Today's task count, as of the last time the app saved (the widgets ignore it once the day passes). */
     data class Today(val date: LocalDate, val done: Int, val total: Int)
 
@@ -130,6 +134,10 @@ data class Snapshot(
                     levels = levels,
                     today = j.optJSONObject("today")?.let { t ->
                         Today(LocalDate.parse(t.getString("date")), t.optInt("done"), t.optInt("total"))
+                    },
+                    look = j.optJSONObject("look")?.let { l ->
+                        fun four(k: String) = l.getJSONArray(k).let { a -> IntArray(4) { a.getLong(it).toInt() } }
+                        Look(l.getLong("block").toInt(), four("light"), four("dark"))
                     },
                 )
             } catch (e: Exception) {

@@ -8,7 +8,7 @@
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_notes"
-    android:previewImage="@mipmap/ic_launcher"
+    android:initialLayout="@layout/widget_block"
+    android:previewImage="@drawable/preview_tasks"
     android:description="@string/tasks_widget_description"
     android:widgetCategory="home_screen" />

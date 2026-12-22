@@ -16,8 +16,8 @@ Future<void> _loadFont(String family, String path) async {
   await loader.load();
 }
 
-AppStore _sample(DateTime today) {
-  final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2027, 6, 30), onboarded: true);
+AppStore _sample(DateTime today, [String palette = 'arctic']) {
+  final s = Settings(start: DateTime(2026, 12, 1), end: DateTime(2027, 6, 30), onboarded: true, paletteId: palette);
   final store = AppStore.memory(s);
   final pattern = [3, 2, 3, 0, 1, 3, 3, 2, 1, 3, 3, 0, 2, 3, 3, 1, 2, 3, 3, 3];
   var i = 0;
@@ -33,9 +33,15 @@ AppStore _sample(DateTime today) {
   }
   store.toggle(today, store.tasksFor(today)[0].id);
   store.toggle(today, store.tasksFor(today)[2].id);
-  store.saveNote(text: 'Internship prep\nUpdate resume, practise system design', remindAt: DateTime(today.year, today.month, today.day + 2, 18));
-  store.saveNote(text: 'Groceries\nmilk, eggs, bread, coffee');
-  store.saveNote(text: 'Book ideas\nAtomic Habits, Deep Work');
+  store.saveNote(text: 'Book ideas\nAtomic Habits, Deep Work', color: 2);
+  store.saveNote(heading: 'Groceries', text: '☑ Milk\n☐ Eggs\n☐ Bread\n☑ Coffee');
+  store.saveNote(
+    heading: 'Internship prep',
+    text: 'Two applications a day until January.\n\n☑ Update resume\n☐ Practise system design, one full question with a timer\n☐ Ask Ravi for a referral',
+    remindAt: DateTime(today.year, today.month, today.day + 2, 18),
+    pinned: true,
+    color: 1,
+  );
   return store;
 }
 
@@ -45,6 +51,7 @@ void main() {
   setUpAll(() async {
     await _loadFont('Roboto', r'C:\Windows\Fonts\segoeui.ttf');
     await _loadFont('Roboto', r'C:\Windows\Fonts\segoeuib.ttf');
+    await _loadFont('Georgia', r'C:\Windows\Fonts\georgia.ttf');
     await _loadFont('MaterialIcons', '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   });
 
@@ -64,6 +71,32 @@ void main() {
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('../screenshots/${name}_$label.png'));
         await tester.pumpWidget(const SizedBox()); // dispose the app so its midnight timer is cancelled
         await tester.pump(const Duration(seconds: 1)); // let the store's save debounce fire
+      });
+    }
+  }
+
+  // Every palette, light and dark: Today, Notes and the note editor.
+  for (final palette in ['arctic', 'green', 'violet', 'sunset', 'mono', 'custom']) {
+    for (final b in Brightness.values) {
+      testWidgets('$palette ${b.name}', (tester) async {
+        tester.view.physicalSize = const Size(412, 915) * 2;
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.platformBrightnessTestValue = b;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        Future<void> shot(String n) =>
+            expectLater(find.byType(MaterialApp), matchesGoldenFile('../screenshots/themes/${palette}_${b.name}_$n.png'));
+        await tester.pumpWidget(HeatmapApp(store: _sample(dateOnly(DateTime.now()), palette)));
+        await tester.pumpAndSettle();
+        await shot('1today');
+        await tester.tap(find.text('Notes').last);
+        await tester.pumpAndSettle();
+        await shot('2notes');
+        await tester.tap(find.text('Internship prep'));
+        await tester.pumpAndSettle();
+        await shot('3editor');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
       });
     }
   }

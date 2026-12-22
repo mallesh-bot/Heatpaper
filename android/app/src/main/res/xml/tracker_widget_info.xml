@@ -9,6 +9,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_tracker"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/preview_tracker"
     android:description="@string/tracker_widget_description"
     android:widgetCategory="home_screen" />

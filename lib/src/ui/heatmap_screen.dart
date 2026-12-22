@@ -9,6 +9,7 @@ import '../platform/save_image/save_image.dart';
 import '../platform/wallpaper_bridge.dart';
 import '../platform/widget_uploader.dart';
 import 'iphone_widget.dart';
+import 'notebook.dart';
 
 class HeatmapScreen extends StatefulWidget {
   const HeatmapScreen({super.key, required this.store, required this.today, this.wallpaper, this.phoneWidget});
@@ -84,8 +85,9 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
     final fg = on ? scheme.onSecondaryContainer : scheme.onPrimaryContainer;
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
       color: on ? scheme.secondaryContainer : scheme.primaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
@@ -111,8 +113,9 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
     final iphone = defaultTargetPlatform == TargetPlatform.iOS;
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
       color: scheme.primaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -147,8 +150,9 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
     final on = wallpaperOn == true;
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
       color: on ? scheme.secondaryContainer : scheme.primaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
@@ -236,44 +240,46 @@ class _HeatmapScreenState extends State<HeatmapScreen> with WidgetsBindingObserv
           _Legend(palette: pal),
         ]);
 
-        final statCards = Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _Stat(icon: Icons.local_fire_department_rounded, label: 'Current streak', value: '${stats.currentStreak} days'),
-            _Stat(icon: Icons.emoji_events_outlined, label: 'Best streak', value: '${stats.bestStreak} days'),
-            _Stat(icon: Icons.check_circle_outline, label: 'Productive days', value: '${stats.productiveDays}'),
-            _Stat(icon: Icons.percent, label: 'Avg completion', value: '${(stats.averageCompletion * 100).round()}%'),
-            _Stat(icon: Icons.flag_outlined, label: 'Day', value: '${stats.dayNumber} of ${stats.totalDays}'),
-            _Stat(icon: Icons.hourglass_bottom, label: 'Days left', value: '${stats.daysLeft}'),
-          ],
-        );
+        final ledger = Column(children: [
+          _Stat(label: 'Current streak', value: '${stats.currentStreak} days'),
+          _Stat(label: 'Best streak', value: '${stats.bestStreak} days'),
+          _Stat(label: 'Productive days', value: '${stats.productiveDays}'),
+          _Stat(label: 'Average completion', value: '${(stats.averageCompletion * 100).round()}%'),
+          _Stat(label: 'Day', value: '${stats.dayNumber} of ${stats.totalDays}'),
+          _Stat(label: 'Days left', value: '${stats.daysLeft}'),
+        ]);
 
-        return SafeArea(
-          child: LayoutBuilder(builder: (context, c) {
-            final wide = c.maxWidth >= 900;
-            final content = wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 3, child: preview),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 2, child: statCards),
-                  ])
-                : Column(children: [preview, const SizedBox(height: 24), statCards]);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Your heatmap', style: Theme.of(context).textTheme.headlineSmall),
+        return LayoutBuilder(builder: (context, c) {
+          final wide = c.maxWidth >= 900;
+          const inset = EdgeInsets.fromLTRB(textStart, 0, 16, 0);
+          final cards = [
+            if (wallpaperOn != null) _wallpaperCard(scheme),
+            if (isIphoneWeb && widget.phoneWidget != null) _phoneWidgetCard(scheme),
+            if (kIsWeb) _saveImageCard(scheme),
+          ];
+          return NotebookPage(
+            maxWidth: wide ? 1040 : 640,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const PageTitle('Heatmap', subtitle: 'This is exactly what your wallpaper shows.'),
+                for (final card in cards) Padding(padding: inset.copyWith(bottom: 16), child: card),
                 const SizedBox(height: 4),
-                Text('This is exactly what your wallpaper shows.', style: TextStyle(color: scheme.onSurfaceVariant)),
-                const SizedBox(height: 20),
-                if (wallpaperOn != null) ...[_wallpaperCard(scheme), const SizedBox(height: 20)],
-                if (isIphoneWeb && widget.phoneWidget != null) ...[_phoneWidgetCard(scheme), const SizedBox(height: 20)],
-                if (kIsWeb) ...[_saveImageCard(scheme), const SizedBox(height: 20)],
-                content,
+                if (wide)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 3, child: Padding(padding: inset, child: preview)),
+                    Expanded(flex: 2, child: ledger),
+                  ])
+                else ...[
+                  Padding(padding: inset, child: preview),
+                  const SizedBox(height: 20),
+                  Divider(color: scheme.outlineVariant),
+                  ledger,
+                ],
               ]),
-            );
-          }),
-        );
+            ),
+          );
+        });
       },
     );
   }
@@ -311,31 +317,19 @@ class _Legend extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.icon, required this.label, required this.value});
+  const _Stat({required this.label, required this.value});
 
-  final IconData icon;
   final String label;
   final String value;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 168,
-      child: Card(
-        elevation: 0,
-        color: scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+  Widget build(BuildContext context) => RuledRow(
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 20, color: scheme.primary),
-            const SizedBox(height: 8),
+          padding: const EdgeInsets.only(right: 20),
+          child: Row(children: [
+            Expanded(child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
             Text(value, style: Theme.of(context).textTheme.titleLarge),
-            Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           ]),
         ),
-      ),
-    );
-  }
+      );
 }

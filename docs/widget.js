@@ -51,7 +51,17 @@ function argb(v) {
   return new Color("#" + (v & 0xffffff).toString(16).padStart(6, "0"), ((v >>> 24) & 0xff) / 255);
 }
 
+/** The theme's second shade as a solid block, darkened until white text on it is easy to read. */
+function blockOf(v) {
+  let rgb = [16, 8, 0].map((b) => (v >>> b) & 0xff);
+  const lum = () => rgb.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+    .reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
+  while (1.05 / (lum() + 0.05) < 4.5) rgb = rgb.map((x) => x * 0.96);
+  return new Color("#" + rgb.map((x) => Math.floor(x).toString(16).padStart(2, "0")).join(""));
+}
+
 const ARCTIC = {
+  block: blockOf(0xff1d4ed8),
   bg: argb(0xff334155), future: argb(0xff64748b), missed: argb(0xff000000), filler: argb(0xff3a4960),
   label: argb(0xffcbd5e1), ring: argb(0xffffffff),
   shades: [argb(0xff172554), argb(0xff1d4ed8), argb(0xff3b82f6), argb(0xff93c5fd)],
@@ -67,7 +77,7 @@ const LOCK = {
 function heatmap(s, today) {
   const c = s.colors;
   const colors = c
-    ? { bg: argb(c.bg), future: argb(c.future), missed: argb(c.missed), filler: argb(c.filler), label: argb(c.label), ring: argb(c.ring), shades: c.shades.map(argb) }
+    ? { block: blockOf(c.shades[1]), bg: argb(c.bg), future: argb(c.future), missed: argb(c.missed), filler: argb(c.filler), label: argb(c.label), ring: argb(c.ring), shades: c.shades.map(argb) }
     : ARCTIC;
   const start = parseDay(s.start);
   const end = parseDay(s.end);
@@ -256,29 +266,29 @@ function drawHome(family, m, today) {
   const p = painter(dc, m, c, today);
   const P = 16;
   const counts = m.counts;
-  const short = counts && counts.total > 0 ? `${counts.done}/${counts.total}` : null;
-  const todayLong = !counts || counts.total === 0
-    ? "No tasks yet today"
-    : counts.done === counts.total ? `All ${counts.total} done today` : `Today ${counts.done} of ${counts.total}`;
+  const left = counts ? counts.total - counts.done : 0;
+  const title = !counts || counts.total === 0 ? "No tasks yet" : left === 0 ? "All done" : `${left} left`;
   const progress = m.streak > 0
-    ? `🔥 ${m.streak}-day streak`
+    ? `${m.streak} day streak`
     : today < m.start ? `Starts in ${daysBetween(today, m.start)} days`
     : today > m.end ? "Goal finished"
     : `Day ${m.dayNumber} of ${m.total}`;
 
-  if (family === "small") {
-    text(dc, MONTHS[today.getMonth()], new Rect(P, P - 2, w - 2 * P, 16), { size: 12, weight: "bold", color: c.label });
-    if (m.streak > 0) text(dc, `🔥 ${m.streak}`, new Rect(P, P - 2, w - 2 * P, 16), { size: 12, weight: "bold", color: c.label, align: "right" });
-    p.month(new Rect(P, P + 20, w - 2 * P, h - 2 * P - 42), today);
-    text(dc, short ? `${short} done today` : "No tasks yet", new Rect(P, h - P - 16, w - 2 * P, 16), { size: 12, color: c.label });
-  } else {
-    text(dc, todayLong, new Rect(P, P - 2, w * 0.55, 18), { color: c.label });
-    text(dc, progress, new Rect(w * 0.45, P - 2, w * 0.55 - P, 18), { color: c.label, align: "right" });
-    const area = new Rect(P, P + 26, w - 2 * P, h - 2 * P - 26);
-    if (family === "medium") p.recentWeeks(area);
-    else if (m.grid) p.weeks(area, m.start, m.end);
-    else p.months(area);
-  }
+  // Colour block with what's left today, heatmap below.
+  const small = family === "small";
+  const head = small ? 44 : family === "medium" ? 48 : 60;
+  const size = small ? 19 : family === "medium" ? 24 : 30;
+  const white = new Color("#ffffff");
+  dc.setFillColor(c.block);
+  dc.fillRect(new Rect(0, 0, w, head));
+  text(dc, title, new Rect(P, (head - size * 1.2) / 2, w * 0.6, size * 1.3), { size, color: white });
+  if (!small) text(dc, progress, new Rect(w * 0.5, (head - 17) / 2, w * 0.5 - P, 18), { size: 14, color: white, align: "right" });
+
+  const area = new Rect(P, head + 12, w - 2 * P, h - head - 26);
+  if (small) p.month(area, today);
+  else if (family === "medium") p.recentWeeks(area);
+  else if (m.grid) p.weeks(area, m.start, m.end);
+  else p.months(area);
   return dc.getImage();
 }
 
@@ -309,7 +319,7 @@ function drawLock(family, m, today) {
     text(dc, "today", new Rect(0, cy + 5, w, 12), { size: 9, color: white, align: "center" });
   } else {
     text(dc, short ? `${short} today` : "Heatpaper", new Rect(0, 1, w * 0.7, 17), { size: 13, color: white });
-    if (m.streak > 0) text(dc, `🔥 ${m.streak}`, new Rect(w * 0.5, 1, w * 0.5, 17), { size: 13, color: white, align: "right" });
+    if (m.streak > 0) text(dc, `${m.streak} days`, new Rect(w * 0.5, 1, w * 0.5, 17), { size: 13, color: white, align: "right" });
     painter(dc, m, LOCK, today).recentWeeks(new Rect(0, 20, w, h - 20));
   }
   return dc.getImage();
@@ -348,33 +358,47 @@ function fmtReminder(ms) {
 /** Native text rows: the newest notes with their reminders. */
 function fillNotes(w, family, data) {
   const lock = family.startsWith("accessory");
-  const c = data && data.colors ? { bg: argb(data.colors.bg), label: argb(data.colors.label), accent: argb(data.colors.shades[3]) }
-    : { bg: ARCTIC.bg, label: ARCTIC.label, accent: ARCTIC.shades[3] };
+  const c = data && data.colors ? { block: blockOf(data.colors.shades[1]), bg: argb(data.colors.bg), label: argb(data.colors.label), accent: argb(data.colors.shades[3]) }
+    : { block: ARCTIC.block, bg: ARCTIC.bg, label: ARCTIC.label, accent: ARCTIC.shades[3] };
   const fg = lock ? new Color("#ffffff") : c.label;
-  if (!lock) {
+  let body = w;
+  if (lock) {
+    const head = w.addText("Notes");
+    head.font = Font.boldSystemFont(13);
+    head.textColor = fg;
+    w.addSpacer(2);
+  } else {
     w.backgroundColor = c.bg;
-    w.setPadding(14, 16, 14, 16);
+    w.setPadding(0, 0, 0, 0);
+    const top = w.addStack();
+    top.backgroundColor = c.block;
+    top.setPadding(10, 16, 9, 16);
+    const head = top.addText("Notes");
+    head.font = Font.semiboldSystemFont(family === "large" ? 28 : 20);
+    head.textColor = new Color("#ffffff");
+    top.addSpacer();
+    body = w.addStack();
+    body.layoutVertically();
+    body.setPadding(10, 16, 0, 16);
   }
-  const head = w.addText(lock ? "Notes" : "📝 Notes");
-  head.font = Font.boldSystemFont(lock ? 13 : 15);
-  head.textColor = fg;
-  w.addSpacer(lock ? 2 : 6);
   const notes = data && data.notes;
   if (!notes) {
-    const t = w.addText(data ? "In Heatpaper: Settings → iPhone widget → Show notes." : "Open Heatpaper to fill this in.");
+    const t = body.addText(data ? "In Heatpaper: Settings → iPhone widget → Show notes." : "Open Heatpaper to fill this in.");
     t.font = Font.systemFont(12);
     t.textColor = fg;
+    w.addSpacer();
     return;
   }
   if (notes.length === 0) {
-    const t = w.addText("No notes yet.");
+    const t = body.addText("No notes yet.");
     t.font = Font.systemFont(13);
     t.textColor = fg;
+    w.addSpacer();
     return;
   }
   const max = { small: 3, medium: 3, large: 9, accessoryRectangular: 2 }[family] || 3;
   for (const n of notes.slice(0, max)) {
-    const row = w.addStack();
+    const row = body.addStack();
     row.layoutHorizontally();
     row.centerAlignContent();
     const t = row.addText(n.t);
@@ -383,19 +407,19 @@ function fillNotes(w, family, data) {
     t.lineLimit = 1;
     if (n.r && family !== "small" && !lock) {
       row.addSpacer(6);
-      const r = row.addText("⏰ " + fmtReminder(n.r));
+      const r = row.addText(fmtReminder(n.r));
       r.font = Font.systemFont(11);
       r.textColor = c.accent;
       r.lineLimit = 1;
     }
     if (n.b && family === "large") {
-      const b = w.addText(n.b);
+      const b = body.addText(n.b);
       b.font = Font.systemFont(12);
       b.textColor = fg;
       b.textOpacity = 0.7;
       b.lineLimit = 1;
     }
-    w.addSpacer(lock ? 1 : 5);
+    body.addSpacer(lock ? 1 : 5);
   }
   w.addSpacer();
 }
@@ -417,7 +441,7 @@ async function main() {
     w.url = APP + "?tab=notes";
     if (family === "accessoryInline") {
       const n = data && data.notes && data.notes[0];
-      w.addText(n ? "📝 " + n.t : "Heatpaper notes");
+      w.addText(n ? n.t : "Heatpaper notes");
     } else {
       fillNotes(w, family, data);
     }
@@ -425,7 +449,7 @@ async function main() {
     const m = data && heatmap(data, today);
     const c = m && m.counts;
     const short = c && c.total > 0 ? `${c.done}/${c.total} today` : "no tasks yet";
-    w.addText(m ? (m.streak > 0 ? `🔥 ${m.streak}-day streak · ${short}` : `Heatpaper · ${short}`) : "Heatpaper");
+    w.addText(m ? (m.streak > 0 ? `${m.streak} day streak · ${short}` : `Heatpaper · ${short}`) : "Heatpaper");
   } else {
     const lock = family.startsWith("accessory");
     const m = data && heatmap(data, today);
@@ -435,7 +459,8 @@ async function main() {
     w.setPadding(0, 0, 0, 0);
     if (!lock) w.backgroundColor = m ? m.colors.bg : ARCTIC.bg;
     const img = w.addImage(image);
-    img.applyFittingContentMode();
+    if (lock || !m) img.applyFittingContentMode();
+    else img.applyFillingContentMode(); // the colour block reaches the edges on every iPhone
     img.centerAlignImage();
   }
 

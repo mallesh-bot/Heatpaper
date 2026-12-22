@@ -30,6 +30,17 @@ void main() {
     expect(s.saveNote(id: n.id, heading: ' ', text: 'call mum\nat 6')!.title, 'call mum');
   });
 
+  test('pin, colour and tick boxes are kept, synced and sorted', () {
+    final s = newStore(), other = newStore();
+    final n = s.saveNote(heading: 'List', text: '☑ milk\n☐ eggs\nplain ☐ text', pinned: true, color: 3)!;
+    s.saveNote(text: '☐ newer');
+    expect(s.notes.map((x) => x.title), ['List', 'newer']); // pinned first, box not part of the title
+    expect(n.checks, (done: 1, total: 2));
+    other.merge(s.toSyncJson());
+    expect(other.noteById(n.id)!.pinned, true);
+    expect(other.noteById(n.id)!.color, 3);
+  });
+
   test('notes sync: later edit wins, deletions stick', () async {
     final a = newStore(), b = newStore();
     final n = a.saveNote(text: 'one')!;

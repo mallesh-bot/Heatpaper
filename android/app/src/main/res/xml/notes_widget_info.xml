@@ -7,8 +7,8 @@
     android:targetCellWidth="3"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_notes"
-    android:previewImage="@mipmap/ic_launcher"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_block"
+    android:previewImage="@drawable/preview_notes"
     android:description="@string/notes_widget_description"
     android:widgetCategory="home_screen" />

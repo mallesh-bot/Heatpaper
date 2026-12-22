@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show Directory, File, FileMode, Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,7 @@ import '../data/store.dart';
 import '../heatmap/logic.dart';
 import '../heatmap/painter.dart';
 import '../models.dart';
+import '../ui/notebook.dart';
 
 /// Keeps the platform wallpaper in sync with the app.
 ///
@@ -76,6 +78,15 @@ class WallpaperBridge {
         'shades': [for (final c in p.shades) argb(c)],
       },
       'levels': levels,
+      // Android widgets: the header block, then the app's paper, ink, faded ink and pen.
+      'look': {
+        'block': argb(blockColor(p)),
+        for (final b in Brightness.values)
+          b.name: [
+            for (final s in [notebookTheme(p, b).colorScheme])
+              for (final c in [s.surface, s.onSurface, s.onSurfaceVariant, s.primary]) argb(c),
+          ],
+      },
       // Today's count for the iPhone widget; it ignores this once the date has passed.
       'today': {'date': dayKey(today), 'done': todayProgress.done, 'total': todayProgress.total},
     };
@@ -327,6 +338,7 @@ class WallpaperBridge {
             't': n.title.length > 120 ? n.title.substring(0, 120) : n.title,
             'b': n.body.split('\n').first.length > 160 ? n.body.split('\n').first.substring(0, 160) : n.body.split('\n').first,
             if (n.remindAt != null) 'r': n.remindAt!.millisecondsSinceEpoch,
+            if (n.color != 0) 'c': noteColor(store.settings.palette, n.color).toARGB32(),
           },
       ];
 

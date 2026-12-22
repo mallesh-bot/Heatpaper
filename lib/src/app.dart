@@ -12,6 +12,7 @@ import 'platform/widget_uploader.dart';
 import 'sync/sync_service.dart';
 import 'ui/heatmap_screen.dart';
 import 'ui/settings_screen.dart';
+import 'ui/notebook.dart';
 import 'ui/notes_screen.dart';
 import 'ui/onboarding.dart';
 import 'ui/today_screen.dart';
@@ -33,17 +34,12 @@ class HeatmapApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final accent = store.settings.palette.accent;
-        ThemeData theme(Brightness b) => ThemeData(
-              useMaterial3: true,
-              colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: b),
-              visualDensity: VisualDensity.standard,
-            );
+        final palette = store.settings.palette;
         return MaterialApp(
           title: appName,
           debugShowCheckedModeBanner: false,
-          theme: theme(Brightness.light),
-          darkTheme: theme(Brightness.dark),
+          theme: notebookTheme(palette, Brightness.light),
+          darkTheme: notebookTheme(palette, Brightness.dark),
           home: store.settings.onboarded
               ? HomeShell(store: store, wallpaper: wallpaper, updater: updater, sync: sync, phoneWidget: phoneWidget)
               : Onboarding(store: store, today: dateOnly(DateTime.now()), wallpaper: wallpaper),
@@ -203,13 +199,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }
         return Scaffold(
           body: pages[index],
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: index,
-            onDestinationSelected: (i) => setState(() => index = i),
-            destinations: [
-              for (final d in _destinations)
-                NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selected), label: d.label),
-            ],
+          bottomNavigationBar: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
+            child: NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => setState(() => index = i),
+              destinations: [
+                for (final d in _destinations)
+                  NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selected), label: d.label),
+              ],
+            ),
           ),
         );
       },

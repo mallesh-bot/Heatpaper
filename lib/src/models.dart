@@ -46,38 +46,59 @@ class Task {
   Task copy() => Task(id: id, title: title, done: done, pos: pos, updatedAt: updatedAt);
 }
 
+/// How a tick-box line starts inside a note's text.
+const checkOpen = '☐ ', checkDone = '☑ ';
+final checkItem = RegExp('^[☐☑] ', multiLine: true);
+
 /// A free-form note. The first line works as its title. [remindAt] is when the user asked
 /// to be reminded (the reminder itself lives in their calendar app).
 class Note {
-  Note({required this.id, this.heading = '', required this.text, this.remindAt, int? updatedAt})
+  Note({required this.id, this.heading = '', required this.text, this.remindAt, this.pinned = false, this.color = 0, int? updatedAt})
       : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
 
   final String id;
   String heading; // optional; when empty the first line of [text] is the title
   String text;
   DateTime? remindAt;
+  bool pinned;
+  int color; // 0 = none, else noteColor() in ui/notebook.dart
   int updatedAt;
 
   bool get _hasHeading => heading.trim().isNotEmpty;
-  String get title => _hasHeading ? heading.trim() : text.trim().split('\n').first.trim();
+  String get title => _hasHeading ? heading.trim() : text.trim().split('\n').first.replaceFirst(checkItem, '').trim();
   String get body {
     if (_hasHeading) return text.trim();
     final i = text.trim().indexOf('\n');
     return i < 0 ? '' : text.trim().substring(i + 1).trim();
   }
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, if (heading.isNotEmpty) 'title': heading, 'text': text, if (remindAt != null) 'remind': remindAt!.millisecondsSinceEpoch, 'at': updatedAt};
+  /// Tick-box items in the note.
+  Progress get checks {
+    final all = checkItem.allMatches(text);
+    return (done: all.where((m) => m[0] == checkDone).length, total: all.length);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        if (heading.isNotEmpty) 'title': heading,
+        'text': text,
+        if (remindAt != null) 'remind': remindAt!.millisecondsSinceEpoch,
+        if (pinned) 'pin': true,
+        if (color != 0) 'color': color,
+        'at': updatedAt,
+      };
 
   factory Note.fromJson(Map<String, dynamic> j) => Note(
         id: j['id'] as String,
         heading: j['title'] as String? ?? '',
         text: j['text'] as String? ?? '',
         remindAt: j['remind'] == null ? null : DateTime.fromMillisecondsSinceEpoch((j['remind'] as num).toInt()),
+        pinned: j['pin'] as bool? ?? false,
+        color: (j['color'] as num?)?.toInt() ?? 0,
         updatedAt: (j['at'] as num?)?.toInt() ?? 0,
       );
 
-  Note copy() => Note(id: id, heading: heading, text: text, remindAt: remindAt, updatedAt: updatedAt);
+  Note copy() => Note(id: id, heading: heading, text: text, remindAt: remindAt, pinned: pinned, color: color, updatedAt: updatedAt);
 }
 
 enum HeatmapLayout { months, grid }

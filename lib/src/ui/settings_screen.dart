@@ -13,6 +13,7 @@ import '../sync/sync_service.dart';
 import '../links.dart';
 import 'format.dart';
 import 'iphone_widget.dart';
+import 'notebook.dart';
 import 'update_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -82,21 +83,22 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
         final s = store.settings;
         final days = daysBetween(s.start, s.end) + 1;
-        return SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+        return NotebookPage(
+          child: ListTileTheme.merge(
+            contentPadding: const EdgeInsets.only(left: 14, right: 16),
+            minLeadingWidth: 24,
+            horizontalTitleGap: textStart - 14 - 24,
+            child: Material(
+              type: MaterialType.transparency,
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.only(bottom: 24),
                 children: [
-                  Text('Settings', style: text.headlineSmall),
-                  const SizedBox(height: 20),
+                  const PageTitle('Settings'),
 
                   _Section(title: 'Goal dates', subtitle: '$days days', children: [
                     ListTile(
@@ -115,7 +117,7 @@ class SettingsScreen extends StatelessWidget {
 
                   _Section(title: 'Colours', children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(textStart, 4, 16, 16),
                       child: Wrap(spacing: 10, runSpacing: 10, children: [
                         for (final p in palettes)
                           PaletteChip(
@@ -141,7 +143,7 @@ class SettingsScreen extends StatelessWidget {
 
                   _Section(title: 'Layout', children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(textStart, 4, 16, 16),
                       child: SegmentedButton<HeatmapLayout>(
                         segments: const [
                           ButtonSegment(value: HeatmapLayout.months, icon: Icon(Icons.calendar_view_month), label: Text('Months')),
@@ -294,7 +296,7 @@ class _SyncSection extends StatelessWidget {
                   style: sync.error == null ? null : TextStyle(color: scheme.error)),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(textStart, 0, 16, 16),
               child: FilledButton.icon(
                 onPressed: busy ? null : sync.signIn,
                 icon: busy
@@ -347,7 +349,7 @@ class _DevicesSection extends StatelessWidget {
     final link = onPhone ? releasesPage : androidDownload;
     return _Section(title: 'Your devices', children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.fromLTRB(textStart, 4, 16, 8),
         child: SegmentedButton<DeviceUse>(
           segments: const [
             ButtonSegment(value: DeviceUse.phone, icon: Icon(Icons.smartphone), label: Text('Phone')),
@@ -408,7 +410,7 @@ class _AboutSectionState extends State<_AboutSection> {
                 ? const SizedBox(width: 24, height: 24, child: Padding(padding: EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2.5)))
                 : const Icon(Icons.system_update_outlined),
             title: const Text('Check for updates'),
-            subtitle: const Text('Updates download from GitHub and install in one tap.'),
+            subtitle: Text(!kIsWeb && defaultTargetPlatform == TargetPlatform.android ? 'Updates download in your browser. Tap the download to install.' : 'Updates download from GitHub and install in one tap.'),
             enabled: !checking,
             onTap: widget.onCheck,
           ),
@@ -428,25 +430,19 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Card(
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Row(children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const Spacer(),
-              if (subtitle != null) Text(subtitle!, style: TextStyle(color: scheme.onSurfaceVariant)),
-            ]),
-          ),
-          ...children,
-        ]),
-      ),
+    return Container(
+      padding: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(textStart, 20, 16, 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+            if (subtitle != null) Text(subtitle!, style: TextStyle(color: scheme.onSurfaceVariant)),
+          ]),
+        ),
+        ...children,
+      ]),
     );
   }
 }

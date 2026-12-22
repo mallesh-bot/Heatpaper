@@ -119,26 +119,41 @@ class AppStore extends ChangeNotifier {
 
   // ---- Notes ----
 
-  /// Newest change first.
-  List<Note> get notes => _notes.values.toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  /// Pinned first, then newest change first.
+  List<Note> get notes => _notes.values.toList()
+    ..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.updatedAt.compareTo(a.updatedAt));
 
   Note? noteById(String id) => _notes[id];
 
   /// Adds or edits a note. Empty heading and text delete it. Returns the saved note (null if deleted or empty).
-  Note? saveNote({String? id, String heading = '', required String text, DateTime? remindAt}) {
+  Note? saveNote({
+    String? id,
+    String heading = '',
+    required String text,
+    DateTime? remindAt,
+    bool pinned = false,
+    int color = 0,
+  }) {
     final existing = id == null ? null : _notes[id];
     if (heading.trim().isEmpty && text.trim().isEmpty) {
       if (existing != null) removeNote(existing.id);
       return null;
     }
     final n = existing ?? Note(id: _newId(), text: text);
-    if (existing != null && existing.heading == heading && existing.text == text && existing.remindAt == remindAt) {
+    if (existing != null &&
+        existing.heading == heading &&
+        existing.text == text &&
+        existing.remindAt == remindAt &&
+        existing.pinned == pinned &&
+        existing.color == color) {
       return existing;
     }
     n
       ..heading = heading
       ..text = text
       ..remindAt = remindAt
+      ..pinned = pinned
+      ..color = color
       ..updatedAt = _now();
     _notes[n.id] = n;
     _changed();
